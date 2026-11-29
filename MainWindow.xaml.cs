@@ -18,7 +18,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        FormsList.ItemsSource = choices;
+        AdmissionForms.ItemsSource = choices.Where(c => c.Form.Admission);
+        OutcomeForms.ItemsSource = choices.Where(c => !c.Form.Admission);
         Refresh();
     }
 
@@ -43,7 +44,7 @@ public partial class MainWindow : Window
         if (DroppedFile(e) is { } file) await Import(file);
     }
 
-    private async Task Import(string file)
+    internal async Task Import(string file)
     {
         if (busy) return;
         busy = true;
@@ -57,6 +58,7 @@ public partial class MainWindow : Window
             CourseGrid.ItemsSource = fields;
             People.ItemsSource = imported.Learners;
             SourceName.Text = Path.GetFileName(file);
+            SourceHint.Text = "Tệp Excel đã nhập";
             Counts.Text = $"{imported.Learners.Count} học viên";
             Details.SelectedIndex = 0;
             output = null;
@@ -135,11 +137,26 @@ public partial class MainWindow : Window
     private void Refresh()
     {
         var selected = Selected();
-        SelectedLabel.Text = $"{selected.Length}/{choices.Length} mẫu được chọn";
+        SelectedLabel.Text = $"{selected.Length}/{choices.Length} mẫu";
+        var hasCourse = course is not null;
+        var hasLearners = course is { Learners.Count: > 0 };
+        People.Visibility = hasLearners ? Visibility.Visible : Visibility.Collapsed;
+        EmptyRoster.Visibility = hasLearners ? Visibility.Collapsed : Visibility.Visible;
+        EmptyRosterTitle.Text = hasCourse ? "Tệp chưa có dòng học viên" : "Chưa có danh sách học viên";
+        EmptyRosterHint.Text = hasCourse
+            ? "Bổ sung danh sách trong Excel rồi mở lại tệp."
+            : "Chọn Excel của lớp để xem học viên, điểm và các mục cần bổ sung.";
+        CourseGrid.Visibility = hasCourse ? Visibility.Visible : Visibility.Collapsed;
+        EmptyCourse.Visibility = hasCourse ? Visibility.Collapsed : Visibility.Visible;
+        OpenExcel.IsEnabled = !busy;
+        OpenExcel.Content = hasCourse ? "Đổi tệp Excel" : "Chọn Excel";
         if (course is not null && !busy)
             foreach (var row in fields) course.Fields[row.Key] = row.Value.Trim();
         var issues = !busy ? course?.Validate(selected) : null;
         Issues.ItemsSource = issues;
+        EmptyIssues.Visibility = issues is { Count: > 0 } ? Visibility.Collapsed : Visibility.Visible;
+        EmptyIssues.Text = !hasCourse ? "Các mục cần bổ sung sẽ xuất hiện sau khi nhập Excel."
+            : busy ? "Đang xử lý dữ liệu…" : "Đã đủ thông tin cho các mẫu đang chọn.";
         IssueTab.Header = issues is { Count: > 0 } ? $"Cần bổ sung ({issues.Count})" : "Cần bổ sung";
         ExportButton.IsEnabled = !busy && course is { Learners.Count: > 0 } && selected.Length != 0;
         ExportButton.Content = issues is { Count: > 0 } ? "Xuất bản dự thảo" : "Xuất hồ sơ";
