@@ -1,0 +1,157 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace CmeDesktop;
+
+public partial class MainWindow : Window
+{
+    private CourseWorkbook? course;
+    private string? output;
+    private readonly FormChoice[] choices = ExportService.Forms.Select(f => new FormChoice(f)).ToArray();
+    private FieldRow[] fields = [];
+    private bool busy;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        FormsList.ItemsSource = choices;
+        Refresh();
+    }
+
+    private async void OnOpen(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Filter = "Tệp Excel (*.xlsx)|*.xlsx" };
+        if (dialog.ShowDialog(this) == true) await Import(dialog.FileName);
+    }
+
+    private static string? DroppedFile(DragEventArgs e) =>
+        e.Data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files &&
+        string.Equals(Path.GetExtension(files[0]), ".xlsx", StringComparison.OrdinalIgnoreCase) ? files[0] : null;
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = !busy && DroppedFile(e) is not null ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        if (DroppedFile(e) is { } file) await Import(file);
+    }
+
+    private async Task Import(string file)
+    {
+        if (busy) return;
+        busy = true;
+        Refresh();
+        Status.Text = "Đang đọc Excel…";
+        try
+        {
+            var imported = await Task.Run(() => CourseWorkbook.Read(file));
+            course = imported;
+            fields = CourseWorkbook.CourseFields.Select(f => new FieldRow(f.Key, f.Label, imported.Get(f.Key))).ToArray();
+            CourseGrid.ItemsSource = fields;
+            People.ItemsSource = imported.Learners;
+            SourceName.Text = Path.GetFileName(file);
+            Counts.Text = $"{imported.Learners.Count} học viên";
+            Details.SelectedIndex = 0;
+            output = null;
+            ShowOutput.Visibility = Visibility.Collapsed;
+            Status.Text = imported.Learners.Count > 0 ? "Đã nhập dữ liệu. Chọn văn bản để xuất." : "Bảng học viên chưa có dữ liệu.";
+        }
+        catch (Exception ex)
+        {
+            Status.Text = "Không đọc được Excel. " + ex.Message;
+        }
+        finally
+        {
+            busy = false;
+            Refresh();
+        }
+    }
+
+    private void OnTemplate(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { Filter = "Tệp Excel (*.xlsx)|*.xlsx", FileName = "Mau_nhap_ho_so_CME.xlsx" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            CourseWorkbook.CreateTemplate(dialog.FileName);
+            Status.Text = $"Đã lưu mẫu {Path.GetFileName(dialog.FileName)}.";
+        }
+        catch (Exception ex) { Status.Text = "Không lưu được mẫu. " + ex.Message; }
+    }
+
+    private async void OnExport(object sender, RoutedEventArgs e)
+    {
+        if (course is not { Learners.Count: > 0 } input || busy) return;
+        CourseGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+        CourseGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        Refresh();
+        var selected = Selected();
+        if (selected.Length == 0) return;
+        var dialog = new OpenFolderDialog { Title = "Chọn thư mục lưu bộ hồ sơ" };
+        if (dialog.ShowDialog(this) != true) return;
+        var draft = input.Validate(selected).Count > 0;
+        var omitEthnicity = OmitEthnicity.IsChecked == true;
+        busy = true;
+        Details.IsEnabled = false;
+        Refresh();
+        Status.Text = "Đang tạo bộ hồ sơ…";
+        try
+        {
+            output = await Task.Run(() => ExportService.Export(input, selected, dialog.FolderName, omitEthnicity));
+            ShowOutput.Visibility = Visibility.Visible;
+            Status.Text = $"Đã xuất {selected.Length} văn bản{(draft ? " dự thảo" : "")} vào {output}.";
+        }
+        catch (Exception ex) { Status.Text = "Không xuất được bộ hồ sơ. " + ex.Message; }
+        finally
+        {
+            busy = false;
+            Details.IsEnabled = true;
+            Refresh();
+        }
+    }
+
+    private void OnShowOutput(object sender, RoutedEventArgs e)
+    {
+        if (output is null) return;
+        try { Process.Start(new ProcessStartInfo(output) { UseShellExecute = true }); }
+        catch (Exception ex) { Status.Text = ex.Message; }
+    }
+
+    private void OnFieldEdited(object sender, DataGridCellEditEndingEventArgs e) =>
+        Dispatcher.BeginInvoke(Refresh, DispatcherPriority.Background);
+
+    private void OnSelectionChanged(object sender, RoutedEventArgs e) =>
+        Dispatcher.BeginInvoke(Refresh, DispatcherPriority.Background);
+
+    private FormDefinition[] Selected() => choices.Where(c => c.Selected).Select(c => c.Form).ToArray();
+
+    private void Refresh()
+    {
+        var selected = Selected();
+        SelectedLabel.Text = $"{selected.Length}/{choices.Length} mẫu được chọn";
+        if (course is not null && !busy)
+            foreach (var row in fields) course.Fields[row.Key] = row.Value.Trim();
+        var issues = !busy ? course?.Validate(selected) : null;
+        Issues.ItemsSource = issues;
+        IssueTab.Header = issues is { Count: > 0 } ? $"Cần bổ sung ({issues.Count})" : "Cần bổ sung";
+        ExportButton.IsEnabled = !busy && course is { Learners.Count: > 0 } && selected.Length != 0;
+        ExportButton.Content = issues is { Count: > 0 } ? "Xuất bản dự thảo" : "Xuất hồ sơ";
+    }
+
+    private sealed record FieldRow(string Key, string Label, string Initial)
+    {
+        public string Value { get; set; } = Initial;
+    }
+
+    private sealed record FormChoice(FormDefinition Form)
+    {
+        public bool Selected { get; set; } = true;
+    }
+}
