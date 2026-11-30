@@ -1,5 +1,9 @@
 # Hồ sơ lớp học
 
+
+Ứng dụng có hai mục trong cùng cửa sổ. **Hồ sơ CME** nhập Excel và xuất Word/Excel theo mẫu trường. **AIVANBAN** giữ quy trình hồ sơ đào tạo nghề, gồm nhập Excel, kiểm tra danh sách và xuất PDF/ZIP.
+
+Để đóng gói cả hai mục, chuẩn bị bản desktop AIVANBAN cùng cấp với dự án này và tạo các thư mục web, php bằng script Prepare-Web.ps1 của dự án đó. Nếu đặt bản AIVANBAN ở vị trí khác, truyền đường dẫn qua tham số MSBuild AivanbanPackageRoot. Bản đóng gói gộp cần Microsoft Edge WebView2 Runtime để mở AIVANBAN.
 ## Chạy app
 
 Mở `publish/CmeDesktop.exe` trên Windows x64. Giữ thư mục `publish` nguyên vẹn vì app đọc các mẫu trong thư mục `Templates` nằm cạnh tệp chạy.

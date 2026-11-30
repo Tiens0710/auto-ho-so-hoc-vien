@@ -5,11 +5,15 @@
     <UseWPF>true</UseWPF>
     <Product>Hồ sơ lớp học</Product>
     <Nullable>enable</Nullable>
+    <AivanbanPackageRoot Condition="'$(AivanbanPackageRoot)' == ''">$(MSBuildProjectDirectory)/../AivanbanDesktop</AivanbanPackageRoot>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.0" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.3.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3405.78" />
+    <Content Include="$(AivanbanPackageRoot)/web/**/*" Link="web/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(AivanbanPackageRoot)/php/**/*" Link="php/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Templates/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

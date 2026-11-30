@@ -14,7 +14,15 @@
             </CheckBox>
         </DataTemplate>
     </Window.Resources>
-    <Grid Margin="24,15,24,12">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{StaticResource Paper}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="24,9">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="CmeModuleButton" Click="OnCmeModule" Style="{StaticResource Primary}" Margin="0,0,7,0">Hồ sơ CME</Button>
+                <Button x:Name="AivanbanModuleButton" Click="OnAivanbanModule" Style="{StaticResource Action}">AIVANBAN</Button>
+            </StackPanel>
+        </Border>
+        <Grid>
+            <Grid x:Name="CmeModule" Margin="24,15,24,12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -147,5 +155,8 @@
                 <Button x:Name="ExportButton" Click="OnExport" Style="{StaticResource Primary}" IsEnabled="False" MinWidth="132">Xuất hồ sơ</Button>
             </StackPanel>
         </Grid>
-    </Grid>
+            </Grid>
+            <ContentControl x:Name="AivanbanModule" Visibility="Collapsed"/>
+        </Grid>
+    </DockPanel>
 </Window>

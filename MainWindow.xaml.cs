@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using CmeDesktop.Aivanban;
 
 namespace CmeDesktop;
 
@@ -14,6 +15,7 @@ public partial class MainWindow : Window
     private readonly FormChoice[] choices = ExportService.Forms.Select(f => new FormChoice(f)).ToArray();
     private FieldRow[] fields = [];
     private bool busy;
+    private AivanbanView? aivanban;
 
     public MainWindow()
     {
@@ -21,6 +23,41 @@ public partial class MainWindow : Window
         AdmissionForms.ItemsSource = choices.Where(c => c.Form.Admission);
         OutcomeForms.ItemsSource = choices.Where(c => !c.Form.Admission);
         Refresh();
+    }
+
+    private void OnCmeModule(object sender, RoutedEventArgs e) => SelectCme();
+
+    private void OnAivanbanModule(object sender, RoutedEventArgs e) => SelectAivanban();
+
+    internal void SelectCme()
+    {
+        AivanbanModule.Visibility = Visibility.Collapsed;
+        CmeModule.Visibility = Visibility.Visible;
+        CmeModuleButton.Style = (Style)FindResource("Primary");
+        AivanbanModuleButton.Style = (Style)FindResource("Action");
+        AllowDrop = true;
+    }
+
+    internal AivanbanView SelectAivanban(string? workspace = null)
+    {
+        if (aivanban is null)
+        {
+            var folder = workspace ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AivanbanDesktop");
+            aivanban = new AivanbanView(folder);
+            AivanbanModule.Content = aivanban;
+        }
+        CmeModule.Visibility = Visibility.Collapsed;
+        AivanbanModule.Visibility = Visibility.Visible;
+        CmeModuleButton.Style = (Style)FindResource("Action");
+        AivanbanModuleButton.Style = (Style)FindResource("Primary");
+        AllowDrop = false;
+        return aivanban;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        try { aivanban?.Dispose(); }
+        finally { base.OnClosed(e); }
     }
 
     private async void OnOpen(object sender, RoutedEventArgs e)

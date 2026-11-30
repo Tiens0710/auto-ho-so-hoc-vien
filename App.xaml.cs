@@ -48,6 +48,11 @@ public partial class App : Application
             Capture(screenshot, int.Parse(width), int.Parse(height), workbookPath);
             return;
         }
+        if (e.Args is ["--check-modules", var testWorkbook, var testLog])
+        {
+            CheckModules(testWorkbook, testLog);
+            return;
+        }
         new MainWindow().Show();
     }
 
@@ -80,6 +85,36 @@ public partial class App : Application
         catch (Exception ex)
         {
             File.WriteAllText(path + ".log", ex.ToString());
+            Shutdown(1);
+        }
+    }
+    private async void CheckModules(string workbook, string log)
+    {
+        var window = new MainWindow { Opacity = 0, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            await window.Import(workbook);
+            var learners = window.People.Items.Count;
+            if (learners == 0) throw new InvalidOperationException("CME roster did not load.");
+            var workspace = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(log))!, "Profile");
+            var module = window.SelectAivanban(workspace);
+            var deadline = DateTime.UtcNow.AddSeconds(22);
+            while (!module.Browser.IsVisible && DateTime.UtcNow < deadline) await Task.Delay(100);
+            if (!module.Browser.IsVisible) throw new InvalidOperationException(module.NoticeMessage.Text);
+            var title = await module.Browser.CoreWebView2.ExecuteScriptAsync("document.title");
+            if (!title.Contains("AIVANBAN", StringComparison.Ordinal)) throw new InvalidOperationException("AIVANBAN did not open.");
+            window.SelectCme();
+            if (window.People.Items.Count != learners || module.Browser.IsVisible) throw new InvalidOperationException("Module switch lost CME state.");
+            if (!ReferenceEquals(window.SelectAivanban(workspace), module)) throw new InvalidOperationException("Module session was recreated.");
+            File.WriteAllText(log, $"PASS: CME ({learners} learners), AIVANBAN loaded, module switch preserved both sessions.");
+            window.Close();
+            Shutdown(0);
+        }
+        catch (Exception exception)
+        {
+            File.WriteAllText(log, exception.ToString());
+            window.Close();
             Shutdown(1);
         }
     }}
