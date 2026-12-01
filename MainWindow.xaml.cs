@@ -38,12 +38,11 @@ public partial class MainWindow : Window
         AllowDrop = true;
     }
 
-    internal AivanbanView SelectAivanban(string? workspace = null)
+    internal AivanbanView SelectAivanban()
     {
         if (aivanban is null)
         {
-            var folder = workspace ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AivanbanDesktop");
-            aivanban = new AivanbanView(folder);
+            aivanban = new AivanbanView();
             AivanbanModule.Content = aivanban;
         }
         CmeModule.Visibility = Visibility.Collapsed;
@@ -52,12 +51,6 @@ public partial class MainWindow : Window
         AivanbanModuleButton.Style = (Style)FindResource("Primary");
         AllowDrop = false;
         return aivanban;
-    }
-
-    protected override void OnClosed(EventArgs e)
-    {
-        try { aivanban?.Dispose(); }
-        finally { base.OnClosed(e); }
     }
 
     private async void OnOpen(object sender, RoutedEventArgs e)

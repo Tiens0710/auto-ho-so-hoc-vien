@@ -1,135 +1,152 @@
 using System.IO;
 using System.Windows;
-using Microsoft.Web.WebView2.Core;
+using System.Windows.Controls;
 using Microsoft.Win32;
 
 namespace CmeDesktop.Aivanban;
 
-public partial class AivanbanView : System.Windows.Controls.UserControl, IDisposable
+public partial class AivanbanView : UserControl
 {
-    private readonly CancellationTokenSource stopping = new();
-    private LocalServer? server;
-    private readonly string workspace;
+    private VocationalWorkbook? book;
+    private bool busy;
 
-    public AivanbanView(string workspace)
+    public AivanbanView()
     {
-        this.workspace = workspace;
         InitializeComponent();
-        Loaded += Initialize;
+        Level.ItemsSource = VocationalForms.Levels;
+        Level.SelectedIndex = 1;
     }
 
-    private async void Initialize(object sender, RoutedEventArgs e)
+    private string SelectedLevel => (string)Level.SelectedItem;
+
+    private void OnLevelChanged(object sender, SelectionChangedEventArgs e)
     {
-        Loaded -= Initialize;
+        if (Level.SelectedItem is not string level) return;
+        Forms.ItemsSource = VocationalForms.For(level);
+        Forms.SelectAll();
+        Refresh();
+    }
+
+    private void OnFormChanged(object sender, SelectionChangedEventArgs e) => Refresh();
+
+    private void Refresh()
+    {
+        if (Forms is null || Export is null) return;
+        var selected = Forms.SelectedItems.Cast<VocationalForm>().ToArray();
+        Preview.IsEnabled = !busy && selected.Length > 0;
+        Export.IsEnabled = !busy && selected.Length > 0 && book is { Learners.Count: > 0, Errors.Count: 0 };
+        OpenExcel.IsEnabled = !busy;
+        Level.IsEnabled = !busy;
+        if (book is null) return;
+        var notes = new List<string>(book.Errors);
+        foreach (var form in selected)
+        {
+            var missing = form.Sheets.Where(s => !book.Has(s)).ToArray();
+            if (missing.Length > 0) notes.Add($"Mẫu {form.Number:00} · Thiếu dữ liệu {string.Join(", ", missing)}.");
+        }
+        if (notes.Count == 0) notes.Add("Không thấy mục cần bổ sung trong các mẫu đã chọn.");
+        Review.ItemsSource = notes;
+        ReviewTab.Header = book.Errors.Count == 0 ? "Kiểm tra dữ liệu" : $"Kiểm tra dữ liệu ({book.Errors.Count} lỗi)";
+    }
+
+    private async void OnOpen(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Filter = "Tệp Excel (*.xlsx)|*.xlsx" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true) await ImportAsync(dialog.FileName);
+    }
+
+    internal async Task<int> ImportAsync(string path)
+    {
+        if (busy) return 0;
+        busy = true;
+        Refresh();
+        Status.Text = "Đang đọc Excel…";
         try
         {
-            var local = await LocalServer.StartAsync(Path.Combine(workspace, "Sessions"), stopping.Token);
-            if (stopping.IsCancellationRequested) { local.Dispose(); return; }
-            server = local;
-            var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(workspace, "WebView2"));
-            if (stopping.IsCancellationRequested) return;
-            var options = environment.CreateCoreWebView2ControllerOptions();
-            options.IsInPrivateModeEnabled = true;
-            await Browser.EnsureCoreWebView2Async(environment, options);
-            if (stopping.IsCancellationRequested) return;
-            Configure(Browser.CoreWebView2, local);
-            Browser.CoreWebView2.Navigate(local.Address.AbsoluteUri);
+            book = await Task.Run(() => VocationalWorkbook.Read(path));
+            FileLabel.Text = Path.GetFileName(path);
+            Counts.Text = $"{book.Learners.Count} người học";
+            Learners.ItemsSource = book.Learners;
+            Learners.Visibility = book.Learners.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Empty.Visibility = book.Learners.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            Status.Text = book.Errors.Count == 0 ? "Đã nhập dữ liệu. Có thể xem trước hoặc xuất bản nháp." : "Kiểm tra và sửa lỗi trong Excel trước khi xuất.";
+            return book.Learners.Count;
         }
-        catch (WebView2RuntimeNotFoundException)
+        catch (Exception ex)
         {
-            ShowError("Máy chưa có Microsoft Edge WebView2 Runtime. Hãy cài WebView2 Runtime rồi mở lại AIVANBAN.");
+            Status.Text = "Không đọc được Excel. " + ex.Message;
+            return 0;
         }
-        catch (Exception ex) when (!stopping.IsCancellationRequested)
+        finally
         {
-            ShowError(ex.Message);
+            busy = false;
+            Refresh();
         }
-        catch (Exception) when (stopping.IsCancellationRequested) { }
     }
 
-    private void Configure(CoreWebView2 core, LocalServer local)
+    private static string? DropFile(DragEventArgs e) => e.Data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files &&
+        Path.GetExtension(files[0]).Equals(".xlsx", StringComparison.OrdinalIgnoreCase) ? files[0] : null;
+
+    private void OnDragOver(object sender, DragEventArgs e)
     {
-        core.Settings.AreDevToolsEnabled = false;
-        core.Settings.AreDefaultContextMenusEnabled = false;
-        core.Settings.IsStatusBarEnabled = false;
-        core.Settings.IsPasswordAutosaveEnabled = false;
-        core.Settings.IsGeneralAutofillEnabled = false;
-        core.AddWebResourceRequestedFilter("http://*/*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
-        core.AddWebResourceRequestedFilter("https://*/*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
-        core.WebResourceRequested += (_, request) =>
+        e.Handled = true;
+        e.Effects = !busy && DropFile(e) is not null ? DragDropEffects.Copy : DragDropEffects.None;
+    }
+
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (DropFile(e) is { } path) await ImportAsync(path);
+    }
+
+    private void OnTemplate(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { FileName = "AIVANBAN-mau-du-lieu.xlsx", Filter = "Tệp Excel (*.xlsx)|*.xlsx" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        try { VocationalWorkbook.SaveTemplate(dialog.FileName); Status.Text = "Đã lưu mẫu Excel."; }
+        catch (Exception ex) { Status.Text = "Không lưu được mẫu. " + ex.Message; }
+    }
+
+    private async void OnPreview(object sender, RoutedEventArgs e)
+    {
+        if (Forms.SelectedItem is not VocationalForm form) return;
+        var data = book is { Errors.Count: 0 } valid ? valid : new VocationalWorkbook();
+        var level = SelectedLevel;
+        busy = true;
+        Refresh();
+        Status.Text = "Đang dựng PDF xem trước…";
+        try
         {
-            if (local.Owns(request.Request.Uri)) request.Request.Headers.SetHeader(LocalServer.TokenHeader, local.Token);
-            else request.Response = core.Environment.CreateWebResourceResponse(null, 403, "Forbidden", "");
-        };
-        core.NavigationStarting += (_, nav) => nav.Cancel = !local.Owns(nav.Uri) && nav.Uri != "about:blank";
-        core.NewWindowRequested += (_, request) =>
+            var pdf = await VocationalPdf.RunAsync(() => VocationalPdf.Render(level, form, data));
+            var preview = new PdfPreviewWindow(pdf, form) { Owner = Window.GetWindow(this) };
+            preview.ShowDialog();
+            Status.Text = "Đã tạo bản xem trước.";
+        }
+        catch (Exception ex) { Status.Text = "Không xem được PDF. " + ex.Message; }
+        finally { busy = false; Refresh(); }
+    }
+
+    private async void OnExport(object sender, RoutedEventArgs e)
+    {
+        if (book is not { Learners.Count: > 0, Errors.Count: 0 } data) return;
+        var selected = Forms.SelectedItems.Cast<VocationalForm>().ToArray();
+        var level = SelectedLevel;
+        var dialog = new SaveFileDialog { FileName = $"AIVANBAN - {level}.zip", Filter = "Bộ hồ sơ ZIP (*.zip)|*.zip" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        busy = true;
+        Refresh();
+        Status.Text = "Đang tạo bộ hồ sơ PDF…";
+        try
         {
-            request.Handled = true;
-            if (local.Owns(request.Uri)) core.Navigate(request.Uri);
-        };
-        core.PermissionRequested += (_, permission) => permission.State = CoreWebView2PermissionState.Deny;
-        core.DownloadStarting += (_, download) =>
-        {
-            if (!local.Owns(download.DownloadOperation.Uri))
+            var output = dialog.FileName;
+            await VocationalPdf.RunAsync(() =>
             {
-                download.Cancel = true;
-                return;
-            }
-            var file = Path.GetFileName(download.ResultFilePath);
-            var dialog = new SaveFileDialog
-            {
-                Title = "Lưu tệp từ AIVANBAN",
-                FileName = file,
-                Filter = Path.GetExtension(file).ToLowerInvariant() switch
-                {
-                    ".xlsx" => "Bảng Excel (*.xlsx)|*.xlsx",
-                    ".pdf" => "Tài liệu PDF (*.pdf)|*.pdf",
-                    ".zip" => "Bộ hồ sơ ZIP (*.zip)|*.zip",
-                    _ => "Tất cả tệp|*.*"
-                },
-                OverwritePrompt = true
-            };
-            download.Handled = true;
-            if (dialog.ShowDialog(Window.GetWindow(this)) == true) download.ResultFilePath = dialog.FileName;
-            else download.Cancel = true;
-        };
-        core.HistoryChanged += (_, _) => Back.IsEnabled = core.CanGoBack;
-        core.NavigationCompleted += (_, result) =>
-        {
-            if (result.IsSuccess)
-            {
-                Notice.Visibility = Visibility.Collapsed;
-                Browser.Visibility = Visibility.Visible;
-                Home.IsEnabled = true;
-            }
-            else if (result.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
-                ShowError("Không mở được trang AIVANBAN. Dùng nút Trang đầu để thử lại.");
-        };
-        core.ProcessFailed += (_, _) => ShowError("Cửa sổ hiển thị đã dừng. Hãy đóng và mở lại AIVANBAN.");
-    }
-
-    private void GoBack(object sender, RoutedEventArgs e)
-    {
-        if (Browser.CoreWebView2 is { CanGoBack: true } core) core.GoBack();
-    }
-
-    private void GoHome(object sender, RoutedEventArgs e)
-    {
-        if (server is not null) Browser.CoreWebView2?.Navigate(server.Address.AbsoluteUri);
-    }
-
-    private void ShowError(string message)
-    {
-        NoticeTitle.Text = "Chưa mở được AIVANBAN";
-        NoticeMessage.Text = message;
-        Browser.Visibility = Visibility.Hidden;
-        Notice.Visibility = Visibility.Visible;
-    }
-
-    public void Dispose()
-    {
-        stopping.Cancel();
-        Browser.Dispose();
-        server?.Dispose();
-        stopping.Dispose();
+                VocationalPdf.ExportArchive(output, level, data, selected);
+                return selected.Length;
+            });
+            Status.Text = $"Đã xuất {selected.Length} PDF vào {Path.GetFileName(dialog.FileName)}.";
+        }
+        catch (Exception ex) { Status.Text = "Không xuất được hồ sơ. " + ex.Message; }
+        finally { busy = false; Refresh(); }
     }
 }

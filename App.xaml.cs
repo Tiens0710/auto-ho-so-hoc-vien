@@ -1,4 +1,6 @@
 using System.IO;
+using ClosedXML.Excel;
+using CmeDesktop.Aivanban;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -97,18 +99,54 @@ public partial class App : Application
             await window.Import(workbook);
             var learners = window.People.Items.Count;
             if (learners == 0) throw new InvalidOperationException("CME roster did not load.");
-            var workspace = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(log))!, "Profile");
-            var module = window.SelectAivanban(workspace);
-            var deadline = DateTime.UtcNow.AddSeconds(22);
-            while (!module.Browser.IsVisible && DateTime.UtcNow < deadline) await Task.Delay(100);
-            if (!module.Browser.IsVisible) throw new InvalidOperationException(module.NoticeMessage.Text);
-            var title = await module.Browser.CoreWebView2.ExecuteScriptAsync("document.title");
-            if (!title.Contains("AIVANBAN", StringComparison.Ordinal)) throw new InvalidOperationException("AIVANBAN did not open.");
+            var folder = Path.GetDirectoryName(Path.GetFullPath(log))!;
+            var module = window.SelectAivanban();
+            var vocationalPath = Path.Combine(folder, "AIVANBAN-kiem-thu.xlsx");
+            VocationalWorkbook.SaveTemplate(vocationalPath);
+            using (var fixture = new XLWorkbook(vocationalPath))
+            {
+                var sheet = fixture.Worksheet("SinhVien");
+                for (var i = 2; i <= 28; i++)
+                {
+                    sheet.Cell(i, 1).Value = i - 1;
+                    sheet.Cell(i, 2).Value = "Nguyễn Kiểm Thử";
+                    sheet.Cell(i, 3).Value = $"Học viên {i - 1:00}";
+                    sheet.Cell(i, 5).Value = "15/11/2004";
+                    sheet.Cell(i, 6).Value = "Cần Thơ";
+                    sheet.Cell(i, 16).Value = $"TEST{i - 1:000}";
+                }
+                fixture.Save();
+            }
+            if (await module.ImportAsync(vocationalPath) != 27)
+                throw new InvalidOperationException("AIVANBAN roster did not load.");
+            var training = VocationalWorkbook.Read(vocationalPath);
+            if (training.Errors.Count != 0) throw new InvalidOperationException(string.Join(", ", training.Errors));
+            foreach (var level in VocationalForms.Levels)
+            {
+                var forms = VocationalForms.For(level);
+                if (forms.Length != 11) throw new InvalidOperationException("Unexpected number of forms.");
+                var archive = Path.Combine(folder, $"AIVANBAN-{level}.zip");
+                VocationalPdf.ExportArchive(archive, level, training, forms);
+                using var zip = System.IO.Compression.ZipFile.OpenRead(archive);
+                if (zip.Entries.Count(entry => entry.Name.EndsWith(".pdf")) != forms.Length)
+                    throw new InvalidOperationException("Unexpected number of PDFs.");
+            }
+            var form = VocationalForms.For("Trung cấp").Single(f => f.Number == 15);
+            var sample = await VocationalPdf.RunAsync(() => VocationalPdf.Render("Trung cấp", form, training));
+            var preview = new PdfPreviewWindow(sample, form) { Owner = window, Opacity = 0, ShowInTaskbar = false };
+            preview.Show();
+            try
+            {
+                var deadline = DateTime.UtcNow.AddSeconds(12);
+                while (preview.PageImage.Source is null && DateTime.UtcNow < deadline) await Task.Delay(100);
+                if (preview.PageImage.Source is null) throw new InvalidOperationException(preview.PageLabel.Text);
+            }
+            finally { preview.Close(); }
             window.SelectCme();
-            if (window.People.Items.Count != learners || module.Browser.IsVisible) throw new InvalidOperationException("Module switch lost CME state.");
-            if (!ReferenceEquals(window.SelectAivanban(workspace), module)) throw new InvalidOperationException("Module session was recreated.");
-            File.WriteAllText(log, $"PASS: CME ({learners} learners), AIVANBAN loaded, module switch preserved both sessions.");
-            window.Close();
+            if (window.People.Items.Count != learners || !ReferenceEquals(window.SelectAivanban(), module))
+                throw new InvalidOperationException("Changing module lost the workspace.");
+            File.WriteAllText(log, $"PASS: CME ({learners} learners), native AIVANBAN (27 learners), 3 ZIP files, 33 PDFs, native PDF preview.");
+                window.Close();
             Shutdown(0);
         }
         catch (Exception exception)
@@ -117,4 +155,5 @@ public partial class App : Application
             window.Close();
             Shutdown(1);
         }
-    }}
+    }
+}
