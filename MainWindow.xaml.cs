@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private string? output;
     private readonly FormChoice[] choices = ExportService.Forms.Select(f => new FormChoice(f)).ToArray();
     private FieldRow[] fields = [];
+    private DocumentRow[] documents = [];
     private bool busy;
     private AivanbanView? aivanban;
 
@@ -29,7 +30,7 @@ public partial class MainWindow : Window
     {
         var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3);
         MessageBox.Show(this,
-            $"Hồ sơ lớp học · Phiên bản {version}\nTrường Trung cấp Miền Tây\n\nHồ sơ CME xuất Word và Excel. AIVANBAN xuất PDF và ZIP. Phần nhập và xuất dữ liệu chạy trên máy.",
+            $"MTPC · Phiên bản {version}\nTrường Trung cấp Miền Tây\n\nHồ sơ lớp học xuất Word và Excel. AIVANBAN xuất PDF và ZIP. Phần nhập và xuất dữ liệu chạy trên máy.",
             "Giới thiệu ứng dụng", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -81,15 +82,23 @@ public partial class MainWindow : Window
         e.Data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files &&
         string.Equals(Path.GetExtension(files[0]), ".xlsx", StringComparison.OrdinalIgnoreCase) ? files[0] : null;
 
-    private void OnDragOver(object sender, DragEventArgs e)
+    private string? CopyableWorkbook(DragEventArgs e) =>
+        !busy && (e.AllowedEffects & DragDropEffects.Copy) != 0 ? DroppedFile(e) : null;
+
+    private void OnPreviewFileDrag(object sender, DragEventArgs e)
     {
-        e.Effects = !busy && DroppedFile(e) is not null ? DragDropEffects.Copy : DragDropEffects.None;
+        if (!AllowDrop) return;
+        e.Effects = CopyableWorkbook(e) is not null ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
-    private async void OnDrop(object sender, DragEventArgs e)
+    private async void OnPreviewFileDrop(object sender, DragEventArgs e)
     {
-        if (DroppedFile(e) is { } file) await Import(file);
+        if (!AllowDrop) return;
+        var file = CopyableWorkbook(e);
+        e.Effects = file is not null ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+        if (file is not null) await Import(file);
     }
 
     internal async Task Import(string file, bool learnersOnly = false)
@@ -111,7 +120,10 @@ public partial class MainWindow : Window
             }
             course = imported;
             fields = CourseWorkbook.CourseFields.Select(f => new FieldRow(f.Key, f.Label, imported.Get(f.Key))).ToArray();
+            documents = ExportService.Forms.Where(f => f.Code.Length > 0)
+                .Select(f => new DocumentRow(f.Key, f.Title, imported.Document(f.Key))).ToArray();
             CourseGrid.ItemsSource = fields;
+            DocumentGrid.ItemsSource = documents;
             People.ItemsSource = imported.Learners;
             if (!learnersOnly) SourceName.Text = Path.GetFileName(file);
             SourceHint.Text = learnersOnly ? $"Danh sách học viên: {Path.GetFileName(file)}" : "Tệp Excel đã nhập";
@@ -149,6 +161,8 @@ public partial class MainWindow : Window
         if (course is not { Learners.Count: > 0 } input || busy) return;
         CourseGrid.CommitEdit(DataGridEditingUnit.Cell, true);
         CourseGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        DocumentGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+        DocumentGrid.CommitEdit(DataGridEditingUnit.Row, true);
         Refresh();
         var selected = Selected();
         if (selected.Length == 0) return;
@@ -201,16 +215,24 @@ public partial class MainWindow : Window
         EmptyRosterTitle.Text = hasCourse ? "Tệp chưa có dòng học viên" : "Chưa có danh sách học viên";
         EmptyRosterHint.Text = hasCourse
             ? "Bấm Nhập danh sách học viên để lấy dữ liệu từ Excel có sẵn."
-            : "Chọn Excel của lớp để xem học viên, điểm và các mục cần bổ sung.";
+            : "Kéo tệp .xlsx từ File Explorer vào đây hoặc bấm Chọn Excel.";
         CourseGrid.Visibility = hasCourse ? Visibility.Visible : Visibility.Collapsed;
         EmptyCourse.Visibility = hasCourse ? Visibility.Collapsed : Visibility.Visible;
+        DocumentGrid.Visibility = hasCourse ? Visibility.Visible : Visibility.Collapsed;
+        DocumentHint.Text = hasCourse
+            ? "Bấm đúp vào ô để nhập số và ngày (dd/mm/yyyy). App tự thêm ký hiệu nếu bạn chỉ nhập phần số."
+            : "Chọn Excel để nhập số và ngày ban hành.";
         OpenExcel.IsEnabled = !busy;
         OpenExcel.Visibility = hasCourse ? Visibility.Collapsed : Visibility.Visible;
         ImportStrip.Visibility = hasCourse ? Visibility.Visible : Visibility.Collapsed;
         ChangeWorkbook.IsEnabled = ImportRoster.IsEnabled = ImportEmptyRoster.IsEnabled = !busy;
         ImportEmptyRoster.Visibility = hasCourse && !hasLearners ? Visibility.Visible : Visibility.Collapsed;
         if (course is not null && !busy)
+        {
             foreach (var row in fields) course.Fields[row.Key] = row.Value.Trim();
+            foreach (var row in documents)
+                course.Documents[row.Key] = course.Document(row.Key) with { Number = row.Number.Trim(), Date = row.Date.Trim() };
+        }
         var issues = !busy ? course?.Validate(selected) : null;
         Issues.ItemsSource = issues;
         EmptyIssues.Visibility = issues is { Count: > 0 } ? Visibility.Collapsed : Visibility.Visible;
@@ -224,6 +246,12 @@ public partial class MainWindow : Window
     private sealed record FieldRow(string Key, string Label, string Initial)
     {
         public string Value { get; set; } = Initial;
+    }
+
+    private sealed record DocumentRow(string Key, string Title, DocumentInfo Initial)
+    {
+        public string Number { get; set; } = Initial.Number;
+        public string Date { get; set; } = Initial.Date;
     }
 
     private sealed record FormChoice(FormDefinition Form)

@@ -238,6 +238,8 @@ public sealed class CourseWorkbook
             info.Cell(documentRow, 4).Value = form.Key;
             info.Cell(documentRow++, 5).Value = form.Title;
         }
+        info.Range(2, 6, documentRow - 1, 7).Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF3CF");
+        info.Range(2, 6, documentRow - 1, 6).Style.NumberFormat.Format = "@";
         info.Range(2, 7, documentRow - 1, 7).Style.NumberFormat.Format = "dd/mm/yyyy";
 
         var people = AddSheet(book, "Học viên", LearnerHeaders);
@@ -267,6 +269,12 @@ public sealed class CourseWorkbook
         {
             info.Cell("B2").Value = "Lớp CME giả lập";
             info.Cell("B3").Value = new DateTime(2026, 11, 4);
+            for (var row = 2; row < documentRow; row++)
+            {
+                if (info.Cell(row, 4).GetString() != "notice")
+                    info.Cell(row, 6).Value = (row - 1).ToString("00");
+                info.Cell(row, 7).Value = new DateTime(2026, 11, row < 7 ? 4 : 6);
+            }
             for (var i = 0; i < 3; i++)
             {
                 var row = i + 2;

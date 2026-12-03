@@ -91,9 +91,9 @@ public static partial class ExportService
             }
         }
 
-        foreach (var row in body.Descendants(W + "tr").Where(row => HasToken(row, "Row")).ToArray())
+        foreach (var roster in body.Descendants(W + "tr").Where(row => HasToken(row, "Row")).GroupBy(row => row.Parent!).ToArray())
         {
-            var table = row.Parent!;
+            var table = roster.Key;
             if (omitEthnicity)
             {
                 var header = table.Elements(W + "tr").First();
@@ -105,64 +105,72 @@ public static partial class ExportService
                 }
             }
             var people = form.Key == "completion" ? course.Learners.Where(l => IsPass(l.Result)).ToArray() : course.Learners.ToArray();
-            for (var i = 0; i < people.Length; i++)
-            {
-                var copy = Clone(row);
-                var position = i + 1;
-                Fill(copy, W + "t", key => LearnerField(people[i], position, key));
-                row.AddBeforeSelf(copy);
-            }
             // Keep one writable row in a draft that has no confirmed completion results.
-            if (people.Length == 0) Fill(row, W + "t", key => LearnerField(new(0, "", "", "", "", "", "", "", "", "", "", "", "", "", ""), 0, key));
-            else row.Remove();
+            FillRepeated(roster.ToArray(), Math.Max(people.Length, 1), (row, i) =>
+                Fill(row, W + "t", key => people.Length == 0 ? "" : LearnerField(people[i], i + 1, key)));
         }
 
-        foreach (var row in body.Descendants(W + "tr").Where(row => HasToken(row, "MemberName")).ToArray())
+        var exam = course.Members.Where(m => m.Council == "exam").ToArray();
+        foreach (var council in body.Descendants(W + "tr").Where(row => HasToken(row, "MemberName")).GroupBy(row => row.Parent!).ToArray())
         {
-            var exam = course.Members.Where(m => m.Council == "exam").ToArray();
-            foreach (var member in exam)
+            FillRepeated(council.ToArray(), Math.Max(exam.Length, 1), (row, i) =>
             {
-                var copy = Clone(row);
-                Fill(copy, W + "t", key => key switch
+                var member = exam.ElementAtOrDefault(i);
+                Fill(row, W + "t", key => key switch
                 {
-                    "MemberName" => member.Name,
-                    "MemberDescription" => Describe(member),
+                    "MemberName" => member?.Name ?? "…………",
+                    "MemberDescription" => member is null ? "" : Describe(member),
                     _ => null
                 });
-                row.AddBeforeSelf(copy);
-            }
-            if (exam.Length > 0) row.Remove();
+            });
         }
 
-        foreach (var p in body.Elements(W + "p").Where(p => HasToken(p, "AdmissionMember")).ToArray())
+        var admissionSlots = body.Elements(W + "p").Where(p => HasToken(p, "AdmissionMember")).ToArray();
+        if (admissionSlots.Length > 0)
         {
             var members = course.Members.Where(m => m.Council == "admission").ToArray();
-            for (var i = 0; i < members.Length; i++)
+            FillRepeated(admissionSlots, Math.Max(members.Length, 1), (paragraph, i) =>
             {
-                var copy = Clone(p);
-                var member = members[i];
+                var member = members.ElementAtOrDefault(i);
                 var prefix = form.Key == "admission-council" ? $"{i + 1}. " : "- ";
-                Fill(copy, W + "t", key => key == "AdmissionMember"
-                    ? prefix + JoinDetails(member.Name, Describe(member)) : null);
-                p.AddBeforeSelf(copy);
-            }
-            if (members.Length > 0) p.Remove();
+                Fill(paragraph, W + "t", key => key != "AdmissionMember" ? null
+                    : member is null ? "…………" : prefix + JoinDetails(member.Name, Describe(member)));
+            });
         }
 
-        foreach (var p in body.Elements(W + "p").Where(p => HasToken(p, "Basis:" + form.Key)).ToArray())
+        var basisKey = "Basis:" + form.Key;
+        var basisSlots = body.Elements(W + "p").Where(p => HasToken(p, basisKey)).ToArray();
+        var clauses = course.Document(form.Key).Basis.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (basisSlots.Length > 0 && clauses.Length > 0)
         {
-            var clauses = course.Document(form.Key).Basis.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (clauses.Length == 0) continue;
-            foreach (var clause in clauses)
+            FillRepeated(basisSlots, clauses.Length, (paragraph, i) =>
             {
-                var copy = Clone(p);
-                Fill(copy, W + "t", key => key == "Basis:" + form.Key ? clause : null);
-                p.AddBeforeSelf(copy);
-            }
-            p.Remove();
+                var nodes = paragraph.Descendants(W + "t").ToArray();
+                var marker = nodes.First(node => HasToken(node.Parent!, basisKey));
+                foreach (var node in nodes) node.Value = node == marker ? clauses[i] : "";
+            });
         }
+        else
+            Fill(body, W + "t", key => key == basisKey ? "" : null);
         Fill(body, W + "t", key => Resolve(course, key) ?? "…………");
         WritePart(part, doc);
+    }
+
+    private static void FillRepeated(XElement[] slots, int count, Action<XElement, int> fill)
+    {
+        var last = slots[^1];
+        var model = Clone(last);
+        for (var i = 0; i < count; i++)
+        {
+            var slot = i < slots.Length ? slots[i] : Clone(model);
+            if (i >= slots.Length)
+            {
+                last.AddAfterSelf(slot);
+                last = slot;
+            }
+            fill(slot, i);
+        }
+        foreach (var unused in slots.Skip(count)) unused.Remove();
     }
 
     private static void ExportSheet(CourseWorkbook course, FormDefinition form, string path)

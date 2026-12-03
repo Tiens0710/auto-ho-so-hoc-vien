@@ -1,9 +1,10 @@
 <Window x:Class="CmeDesktop.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Hồ sơ lớp học" Icon="/Assets/mtpc.ico" Width="1160" Height="800" MinWidth="840" MinHeight="630"
+    Title="MTPC" Icon="/Assets/mtpc.ico" Width="1160" Height="800" MinWidth="840" MinHeight="630"
     WindowStartupLocation="CenterScreen" Background="{StaticResource Frame}" Foreground="{StaticResource Ink}"
-    FontFamily="Segoe UI" FontSize="14" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver"
+    FontFamily="Segoe UI" FontSize="14" AllowDrop="True"
+    PreviewDragEnter="OnPreviewFileDrag" PreviewDragOver="OnPreviewFileDrag" PreviewDrop="OnPreviewFileDrop"
     UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
         <DataTemplate x:Key="FormItem">
@@ -22,12 +23,12 @@
                     <Image x:Name="SchoolLogo" Source="/Assets/mtpc.jpg" Width="51" Height="51" Margin="0,0,12,0"
                            RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Logo Trường Trung cấp Miền Tây"/>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Hồ sơ lớp học" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="23" FontWeight="SemiBold"/>
+                        <TextBlock Text="MTPC" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="23" FontWeight="SemiBold"/>
                         <TextBlock Text="Trường Trung cấp Miền Tây" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"/>
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="CmeModuleButton" Click="OnCmeModule" Style="{StaticResource Primary}" Margin="0,0,7,0">Hồ sơ CME</Button>
+                    <Button x:Name="CmeModuleButton" Click="OnCmeModule" Style="{StaticResource Primary}" Margin="0,0,7,0">Hồ sơ lớp học</Button>
                     <Button x:Name="AivanbanModuleButton" Click="OnAivanbanModule" Style="{StaticResource Action}" Margin="0,0,7,0">AIVANBAN</Button>
                     <Button Click="OnAbout" Style="{StaticResource Action}">Giới thiệu</Button>
                 </StackPanel>
@@ -44,7 +45,7 @@
         <Grid Margin="0,0,0,15">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
-                <TextBlock FontSize="21" FontWeight="SemiBold" Text="Hồ sơ CME"/>
+                <TextBlock FontSize="21" FontWeight="SemiBold" Text="Hồ sơ lớp học"/>
                 <TextBlock Margin="0,3,0,0" Foreground="{StaticResource Muted}" Text="Hồ sơ đầu vào và đầu ra của lớp cập nhật kiến thức y khoa."/>
             </StackPanel>
             <Button Grid.Column="1" Click="OnTemplate" Style="{StaticResource Action}" VerticalAlignment="Center">Tải mẫu Excel</Button>
@@ -94,7 +95,7 @@
                                     <Image Source="{StaticResource ImportArtwork}" Stretch="Uniform"/>
                                 </Border>
                                 <TextBlock x:Name="EmptyRosterTitle" Text="Chưa có danh sách học viên" FontSize="19" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
-                                <TextBlock x:Name="EmptyRosterHint" Text="Chọn Excel của lớp để xem học viên, điểm và các mục cần bổ sung."
+                                <TextBlock x:Name="EmptyRosterHint" Text="Kéo tệp .xlsx từ File Explorer vào đây hoặc bấm Chọn Excel."
                                            Margin="0,7,0,0" Foreground="{StaticResource Muted}" TextAlignment="Center" TextWrapping="Wrap"/>
                                 <Button x:Name="OpenExcel" Click="OnOpen" Style="{StaticResource Primary}" HorizontalAlignment="Center" Margin="0,13,0,0">Chọn Excel</Button>
                                 <Button x:Name="ImportEmptyRoster" Click="OnImportRoster" Style="{StaticResource Primary}" HorizontalAlignment="Center" Margin="0,13,0,0" Visibility="Collapsed">Nhập danh sách học viên</Button>
@@ -112,6 +113,20 @@
                             <TextBlock x:Name="EmptyCourse" Text="Nhập Excel để xem và chỉnh thông tin lớp."
                                        Foreground="{StaticResource Muted}" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20"/>
                         </Grid>
+                    </TabItem>
+                    <TabItem Header="Số văn bản">
+                        <DockPanel Margin="0,8,0,0">
+                            <TextBlock x:Name="DocumentHint" DockPanel.Dock="Top" Foreground="{StaticResource Muted}"
+                                       TextWrapping="Wrap" Margin="6,4,6,10" Text="Chọn Excel để nhập số và ngày ban hành."/>
+                            <DataGrid x:Name="DocumentGrid" AutoGenerateColumns="False" Visibility="Collapsed"
+                                      CellEditEnding="OnFieldEdited" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Văn bản" Binding="{Binding Title}" IsReadOnly="True" Width="*" MinWidth="200"/>
+                                    <DataGridTextColumn Header="Số văn bản" Binding="{Binding Number, UpdateSourceTrigger=PropertyChanged}" Width="130"/>
+                                    <DataGridTextColumn Header="Ngày ban hành" Binding="{Binding Date, UpdateSourceTrigger=PropertyChanged}" Width="130"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
                     </TabItem>
                     <TabItem x:Name="IssueTab" Header="Cần bổ sung">
                         <Grid>
