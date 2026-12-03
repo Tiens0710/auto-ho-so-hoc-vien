@@ -107,8 +107,11 @@ public partial class AivanbanView : UserControl
         Export.Content = selected.Length == Forms.Items.Count ? "Xuất cả bộ ZIP" : $"Xuất {selected.Length} mẫu ZIP";
         Forms.IsEnabled = !busy;
         Export.IsEnabled = !busy && selected.Length > 0 && book is { Learners.Count: > 0, Errors.Count: 0 };
-        OpenExcel.IsEnabled = !busy;
-        MapExcel.IsEnabled = !busy && lastExcelPath is not null;
+        var hasFile = lastExcelPath is not null;
+        ImportToolbar.Visibility = hasFile ? Visibility.Visible : Visibility.Collapsed;
+        OpenExcel.Visibility = hasFile ? Visibility.Collapsed : Visibility.Visible;
+        OpenExcel.IsEnabled = ChangeExcel.IsEnabled = !busy;
+        MapExcel.IsEnabled = !busy && hasFile;
         Level.IsEnabled = !busy;
         if (book is null) return;
         var notes = new List<string>(book.Errors);
@@ -137,8 +140,13 @@ public partial class AivanbanView : UserControl
     {
         if (busy) return 0;
         busy = true;
-        Refresh();
         lastExcelPath = path;
+        if (book is null)
+        {
+            FileLabel.Text = Path.GetFileName(path);
+            Counts.Text = "Chưa nhập danh sách";
+        }
+        Refresh();
         Status.Text = "Đang đọc Excel…";
         try
         {

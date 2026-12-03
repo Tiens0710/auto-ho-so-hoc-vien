@@ -49,7 +49,7 @@
             </StackPanel>
             <Button Grid.Column="1" Click="OnTemplate" Style="{StaticResource Action}" VerticalAlignment="Center">Tải mẫu Excel</Button>
         </Grid>
-        <Border x:Name="ImportStrip" Grid.Row="1" Background="{StaticResource Tint}" BorderBrush="{StaticResource Line}"
+        <Border x:Name="ImportStrip" Grid.Row="1" Visibility="Collapsed" Background="{StaticResource Tint}" BorderBrush="{StaticResource Line}"
                 BorderThickness="1" CornerRadius="10" Padding="14,9" Margin="0,0,0,14">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -65,7 +65,10 @@
                 </StackPanel>
                 <TextBlock Grid.Column="2" x:Name="Counts" Foreground="{StaticResource Accent}" FontWeight="SemiBold"
                            VerticalAlignment="Center" Margin="12,0"/>
-                <Button Grid.Column="3" x:Name="OpenExcel" Click="OnOpen" Style="{StaticResource Primary}">Chọn Excel</Button>
+                <StackPanel Grid.Column="3" Orientation="Horizontal">
+                    <Button x:Name="ChangeWorkbook" Click="OnOpen" Style="{StaticResource Action}" Margin="0,0,7,0">Đổi tệp lớp</Button>
+                    <Button x:Name="ImportRoster" Click="OnImportRoster" Style="{StaticResource Primary}">Nhập danh sách học viên</Button>
+                </StackPanel>
             </Grid>
         </Border>
         <Grid Grid.Row="2">
@@ -93,6 +96,8 @@
                                 <TextBlock x:Name="EmptyRosterTitle" Text="Chưa có danh sách học viên" FontSize="19" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
                                 <TextBlock x:Name="EmptyRosterHint" Text="Chọn Excel của lớp để xem học viên, điểm và các mục cần bổ sung."
                                            Margin="0,7,0,0" Foreground="{StaticResource Muted}" TextAlignment="Center" TextWrapping="Wrap"/>
+                                <Button x:Name="OpenExcel" Click="OnOpen" Style="{StaticResource Primary}" HorizontalAlignment="Center" Margin="0,13,0,0">Chọn Excel</Button>
+                                <Button x:Name="ImportEmptyRoster" Click="OnImportRoster" Style="{StaticResource Primary}" HorizontalAlignment="Center" Margin="0,13,0,0" Visibility="Collapsed">Nhập danh sách học viên</Button>
                             </StackPanel>
                         </Grid>
                     </TabItem>

@@ -201,6 +201,27 @@ public partial class App : Application
             window.SelectCme();
             if (window.People.Items.Count != learners || !ReferenceEquals(window.SelectAivanban(), module))
                 throw new InvalidOperationException("Changing module lost the workspace.");
+            window.SelectCme();
+            var threeSheets = Path.Combine(folder, "CME-ba-sheet.xlsx");
+            CourseWorkbook.CreateQuickTemplate(threeSheets);
+            using (var fixture = new XLWorkbook(threeSheets))
+            {
+                if (fixture.Worksheets.Count != 3) throw new InvalidOperationException("CME should have three sheets.");
+                var info = fixture.Worksheet("Thông tin lớp");
+                info.Cell("B2").Value = "Giữ thông tin khi nhập danh sách";
+                info.Cell("B3").Value = new DateTime(2026, 11, 4);
+                info.Cell("F2").Value = "TEST-01";
+                fixture.Save();
+            }
+            var savedCourse = CourseWorkbook.Read(threeSheets);
+            if (savedCourse.Get("Scale") != "10" || savedCourse.Get("StudyDate") != "04/11/2026"
+                || savedCourse.Members.Count != 8 || savedCourse.Document("admission-council").Number != "TEST-01")
+                throw new InvalidOperationException("CME template metadata failed to import.");
+            await window.Import(threeSheets);
+            await window.Import(vocationalPath, learnersOnly: true);
+            if (window.People.Items.Count != 27 || window.People.Items[0] is not Learner { Name: "Nguyễn Kiểm Thử Học viên 01" }
+                || window.SourceName.Text != Path.GetFileName(threeSheets))
+                throw new InvalidOperationException("Separate roster import failed.");
             File.WriteAllText(log, $"PASS: CME ({learners} learners), native AIVANBAN (27 learners), saved selections, remembered Excel columns, quick export button, 3 ZIP files, 33 PDFs, native PDF preview.");
                 window.Close();
             Shutdown(0);

@@ -76,12 +76,19 @@ public sealed class CourseWorkbook
                 result.Members.Add(new(group == "tuyen sinh" ? "admission" : "exam", name, Cell(row.Cell(3)), Cell(row.Cell(4))));
             }
         }
-        if (workbook.TryGetWorksheet("Số văn bản", out var documents))
+        var documentStart = 1;
+        if (!workbook.TryGetWorksheet("Số văn bản", out var documents) && info is not null
+            && Cell(info.Cell("D1")) == "Mã biểu mẫu")
+        {
+            documents = info;
+            documentStart = 4;
+        }
+        if (documents is not null)
         {
             foreach (var row in documents.RowsUsed().Where(r => r.RowNumber() > 1))
             {
-                var key = Cell(row.Cell(1));
-                if (ExportService.Forms.Any(f => f.Key == key)) result.Documents[key] = new(Cell(row.Cell(3)), Cell(row.Cell(4)), Cell(row.Cell(5)));
+                var key = Cell(row.Cell(documentStart));
+                if (ExportService.Forms.Any(f => f.Key == key)) result.Documents[key] = new(Cell(row.Cell(documentStart + 2)), Cell(row.Cell(documentStart + 3)), Cell(row.Cell(documentStart + 4)));
             }
         }
 
@@ -94,7 +101,9 @@ public sealed class CourseWorkbook
                 var headers = new Dictionary<string, int>(StringComparer.Ordinal);
                 foreach (var c in row.CellsUsed()) headers.TryAdd(Normalize(Cell(c)), c.Address.ColumnNumber);
                 var nameCol = Find(headers, "ho va ten", "ho ten", "ten hoc vien", "ho va ten hoc vien");
-                if (nameCol == 0) continue;
+                var lastCol = Find(headers, "ho dem", "ho va ten dem", "ho lot", "ho");
+                var givenCol = Find(headers, "ten", "ten rieng");
+                if (nameCol == 0 && givenCol == 0) continue;
                 // The compact template puts class details above the roster.
                 foreach (var detail in sheet.RowsUsed().Where(d => d.RowNumber() < row.RowNumber()))
                 {
@@ -131,7 +140,9 @@ public sealed class CourseWorkbook
                 }
                 foreach (var data in sheet.RowsUsed().Where(r => r.RowNumber() > row.RowNumber()))
                 {
-                    var name = Cell(data.Cell(nameCol));
+                    var name = nameCol > 0 ? Cell(data.Cell(nameCol)) :
+                        string.Join(" ", new[] { lastCol > 0 ? Cell(data.Cell(lastCol)) : "", Cell(data.Cell(givenCol)) }
+                            .Where(part => part.Length > 0));
                     if (name.Length == 0) continue;
                     string Read(params string[] aliases)
                     {
@@ -191,35 +202,53 @@ public sealed class CourseWorkbook
     public static void CreateQuickTemplate(string path, bool demo = false)
     {
         using var book = new XLWorkbook();
-        var sheet = book.AddWorksheet("Học viên");
-        sheet.Cell("A1").Value = "HỒ SƠ CME · NHẬP NHANH";
-        sheet.Cell("A1").Style.Font.Bold = true;
-        string[] details = ["Tên chuyên đề", "Ngày học", "Ngày nhập học", "Ngày thi", "Hình thức thi", "Thang điểm"];
-        for (var i = 0; i < details.Length; i++) sheet.Cell(i + 2, 1).Value = details[i];
-        sheet.Cell("B6").Value = "Trắc nghiệm";
-        sheet.Cell("B7").Value = 10;
-        sheet.Cell("B4").FormulaA1 = """IF(B3="","",B3)""";
-        sheet.Cell("B5").FormulaA1 = """IF(B3="","",B3)""";
-        sheet.Cell("A9").Value = "Điền tên chuyên đề, ngày học và danh sách. Sửa ngày nhập học hoặc ngày thi nếu khác.";
-        sheet.Range("A9:G9").Merge();
-        sheet.Cell("A9").Style.Font.Italic = true;
-        sheet.Range("B2:B3").Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF3CF");
-        sheet.Cell("D1").Value = QuickDefaults;
-        (string Label, string Value)[] defaults =
-        [
-            ("Thời lượng", "8 tiết (8 giờ tín chỉ)"),
-            ("Hình thức đào tạo", "Bồi dưỡng ngắn hạn"),
-            ("Cán bộ phụ trách", "Ông Nguyễn Nhật Tiến"),
-            ("Hiệu trưởng", "Nguyễn Thị Anh Thư"),
-            ("Thư ký xét kết quả", "Đỗ Thị Hoài Thu"),
-            ("Chủ tọa xét kết quả", "Nguyễn Thị Anh Thư")
-        ];
-        for (var i = 0; i < defaults.Length; i++)
+        var info = AddSheet(book, "Thông tin lớp", ["Thông tin", "Giá trị"]);
+        var defaults = new Dictionary<string, XLCellValue>
         {
-            sheet.Cell(i + 2, 4).Value = defaults[i].Label;
-            sheet.Cell(i + 2, 5).Value = defaults[i].Value;
+            ["ExamFormat"] = "Trắc nghiệm", ["Scale"] = 10,
+            ["Hours"] = "8 tiết (8 giờ tín chỉ)", ["CourseFormat"] = "Bồi dưỡng ngắn hạn",
+            ["Coordinator"] = "Ông Nguyễn Nhật Tiến", ["Principal"] = "Nguyễn Thị Anh Thư",
+            ["ExamSecretary"] = "Đỗ Thị Hoài Thu", ["ExamChair"] = "Nguyễn Thị Anh Thư"
+        };
+        for (var i = 0; i < CourseFields.Length; i++)
+        {
+            var (key, label) = CourseFields[i];
+            info.Cell(i + 2, 1).Value = label;
+            if (defaults.TryGetValue(key, out var value)) info.Cell(i + 2, 2).Value = value;
         }
-        sheet.Cell("I1").Value = QuickCouncil;
+        info.Cell("B4").FormulaA1 = """IF(B3="","",B3)""";
+        info.Cell("B5").FormulaA1 = """IF(B3="","",B3)""";
+        info.Range("B3:B5").Style.NumberFormat.Format = "dd/mm/yyyy";
+        info.Range("B2:B3").Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF3CF");
+        info.Column(1).Width = 46;
+        info.Column(2).Width = 34;
+        info.Column(3).Width = 3;
+        string[] documentHeaders = ["Mã biểu mẫu", "Văn bản", "Số văn bản", "Ngày ban hành", "Căn cứ pháp lý"];
+        int[] widths = [23, 48, 17, 18, 42];
+        for (var i = 0; i < documentHeaders.Length; i++)
+        {
+            info.Cell(1, i + 4).Value = documentHeaders[i];
+            info.Column(i + 4).Width = widths[i];
+        }
+        info.Range("D1:H1").Style.Fill.BackgroundColor = XLColor.FromHtml("#E0ECE8");
+        info.Range("D1:H1").Style.Font.Bold = true;
+        var documentRow = 2;
+        foreach (var form in ExportService.Forms.Where(f => f.Code.Length > 0 || f.Key == "notice"))
+        {
+            info.Cell(documentRow, 4).Value = form.Key;
+            info.Cell(documentRow++, 5).Value = form.Title;
+        }
+        info.Range(2, 7, documentRow - 1, 7).Style.NumberFormat.Format = "dd/mm/yyyy";
+
+        var people = AddSheet(book, "Học viên", LearnerHeaders);
+        people.Column(1).Width = 29;
+        people.Column(2).Width = 14;
+        people.Column(2).Style.NumberFormat.Format = "dd/mm/yyyy";
+        people.Column(8).Style.NumberFormat.Format = "@";
+        var members = AddSheet(book, "Hội đồng", ["Hội đồng", "Họ và tên", "Chức vụ", "Vai trò"]);
+        members.Column(2).Width = 31;
+        members.Column(3).Width = 29;
+        members.Column(4).Width = 22;
         string[][] council =
         [
             ["Tuyển sinh", "Bà Nguyễn Thị Anh Thư", "Hiệu trưởng", ""],
@@ -232,46 +261,26 @@ public sealed class CourseWorkbook
             ["Thi", "Bà Lê Thị Nhã Trân", "Cán bộ Phòng Đào tạo", ""]
         ];
         for (var i = 0; i < council.Length; i++)
-            for (var col = 0; col < council[i].Length; col++)
-                sheet.Cell(i + 2, col + 9).Value = council[i][col];
-        sheet.Range("D1:E1").Style.Font.Bold = true;
-        sheet.Range("I1:L1").Style.Font.Bold = true;
-        sheet.Column(9).Width = 16;
-        sheet.Column(10).Width = 29;
-        sheet.Column(11).Width = 29;
-        sheet.Column(12).Width = 24;
-        sheet.Range("B3:B5").Style.NumberFormat.Format = "dd/mm/yyyy";
-        string[] headers = ["Họ và tên", "Ngày sinh", "Giới tính", "Điểm kiểm tra", "Điểm tổng kết", "Kết quả", "Đơn vị công tác"];
-        for (var i = 0; i < headers.Length; i++)
-        {
-            sheet.Cell(11, i + 1).Value = headers[i];
-            sheet.Column(i + 1).Width = i == 0 ? 32 : i == 6 ? 29 : 19;
-        }
-        var header = sheet.Range("A11:G11");
-        header.Style.Fill.BackgroundColor = XLColor.FromHtml("#E0ECE8");
-        header.Style.Font.Bold = true;
-        sheet.Row(11).Height = 22;
-        sheet.Column(2).Style.NumberFormat.Format = "dd/mm/yyyy";
-        sheet.Column(4).Width = 25;
-        sheet.Column(5).Width = 27;
-        sheet.SheetView.FreezeRows(11);
+            for (var column = 0; column < council[i].Length; column++)
+                members.Cell(i + 2, column + 1).Value = council[i][column];
         if (demo)
         {
-            sheet.Cell("B2").Value = "Lớp CME giả lập";
-            sheet.Cell("B3").Value = new DateTime(2026, 11, 4);
+            info.Cell("B2").Value = "Lớp CME giả lập";
+            info.Cell("B3").Value = new DateTime(2026, 11, 4);
             for (var i = 0; i < 3; i++)
             {
-                var row = i + 12;
-                sheet.Cell(row, 1).Value = $"Học viên mẫu {i + 1:00}";
-                sheet.Cell(row, 2).Value = new DateTime(2000, 2, i + 1);
-                sheet.Cell(row, 4).Value = 8 + i;
-                sheet.Cell(row, 5).Value = 8 + i;
-                sheet.Cell(row, 6).Value = "Đạt";
-                sheet.Cell(row, 7).Value = "Đơn vị kiểm thử";
+                var row = i + 2;
+                people.Cell(row, 1).Value = $"Học viên mẫu {i + 1:00}";
+                people.Cell(row, 2).Value = new DateTime(2000, 2, i + 1);
+                people.Cell(row, 9).Value = "Đơn vị kiểm thử";
+                people.Cell(row, 10).Value = 8 + i;
+                people.Cell(row, 11).Value = 8 + i;
+                people.Cell(row, 12).Value = "Đạt";
             }
         }
         book.SaveAs(path);
     }
+
     public static void CreateTemplate(string path)
     {
         using var book = new XLWorkbook();

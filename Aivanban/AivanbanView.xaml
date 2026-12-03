@@ -3,34 +3,33 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
     <Grid Margin="24,16,24,14">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,13">
-            <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Click="OnTemplate">Tải Excel mẫu</Button>
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock FontSize="23" FontWeight="SemiBold" Text="Hồ sơ đào tạo nghề"/>
-                <TextBlock Foreground="{StaticResource Muted}" Margin="0,3,0,0" Text="AIVANBAN"/>
-            </StackPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Click="OnTemplate">Tải mẫu Excel</Button>
+            <TextBlock FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center" Text="Hồ sơ đào tạo nghề"/>
         </DockPanel>
-        <Border Grid.Row="1" Background="{StaticResource Tint}" CornerRadius="9" Padding="12,9" Margin="0,0,0,13">
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock x:Name="FileLabel" Text="Tệp danh sách người học" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="Counts" Text="Kéo thả một tệp .xlsx" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"/>
-                </StackPanel>
-                <ComboBox Grid.Column="1" x:Name="Level" MinWidth="137" Margin="0,0,10,0" VerticalContentAlignment="Center"
-                          AutomationProperties.Name="Trình độ đào tạo" SelectionChanged="OnLevelChanged"/>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource Action}" x:Name="MapExcel" Click="OnMapExcel" IsEnabled="False" Margin="0,0,7,0">Ghép cột</Button>
-                    <Button Style="{StaticResource Primary}" Click="OnOpen" x:Name="OpenExcel">Chọn Excel</Button>
-                </StackPanel>
-            </Grid>
-        </Border>
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
             <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Background="{StaticResource Paper}" Padding="8">
+              <DockPanel>
+                <Border x:Name="ImportToolbar" DockPanel.Dock="Top" Visibility="Collapsed"
+                        Background="{StaticResource Frame}" CornerRadius="6" Padding="9,5" Margin="0,0,3,4">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource Action}" x:Name="MapExcel" Click="OnMapExcel" IsEnabled="False"
+                                    MinHeight="32" Padding="10,4" Margin="0,0,7,0">Ghép cột</Button>
+                            <Button Style="{StaticResource Action}" Click="OnOpen" x:Name="ChangeExcel"
+                                    MinHeight="32" Padding="10,4">Đổi Excel</Button>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="FileLabel" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            <TextBlock x:Name="Counts" Foreground="{StaticResource Muted}" FontSize="12"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
                 <TabControl x:Name="DataTabs" BorderThickness="0" Background="{StaticResource Paper}">
                     <TabItem x:Name="LearnerTab" Header="Người học">
                         <Grid>
@@ -45,8 +44,10 @@
                             </DataGrid>
                             <StackPanel x:Name="Empty" MaxWidth="275" VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <Border Background="#E8F4E8" CornerRadius="12" Width="218" Height="104" Margin="0,0,0,13" ClipToBounds="True"><Image Source="{StaticResource ImportArtwork}" Stretch="Uniform"/></Border>
-                                <TextBlock Text="Chưa có danh sách" TextAlignment="Center" FontWeight="SemiBold" FontSize="19"/>
-                                <TextBlock Text="Chọn trình độ và nhập Excel để kiểm tra người học." TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource Muted}"/>
+                                <TextBlock Text="Chưa có danh sách người học" TextAlignment="Center" FontWeight="SemiBold" FontSize="19"/>
+                                <TextBlock Text="Chọn hoặc kéo thả tệp .xlsx vào đây." TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource Muted}"/>
+                                <Button x:Name="OpenExcel" Click="OnOpen" Style="{StaticResource Primary}"
+                                        HorizontalAlignment="Center" Margin="0,13,0,0">Chọn Excel</Button>
                             </StackPanel>
                         </Grid>
                     </TabItem>
@@ -56,9 +57,16 @@
                         </ListBox>
                     </TabItem>
                 </TabControl>
+              </DockPanel>
             </Border>
             <Border Grid.Column="2" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Background="{StaticResource Paper}" Padding="13">
                 <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Label Target="{Binding ElementName=Level}" Content="Trình độ đào tạo" Padding="0"
+                               Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="Level" MinHeight="32" VerticalContentAlignment="Center"
+                                  AutomationProperties.Name="Trình độ đào tạo" SelectionChanged="OnLevelChanged"/>
+                    </DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7">
                         <Button DockPanel.Dock="Right" x:Name="SelectAllForms" Style="{StaticResource Action}" Padding="7,2" MinHeight="26"
                                 Click="OnSelectAll">Chọn cả bộ</Button>
@@ -90,14 +98,14 @@
                                 </Setter>
                             </Style>
                         </ListBox.ItemContainerStyle>
-                        <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="3,5"/></DataTemplate></ListBox.ItemTemplate>
+                        <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="3,3"/></DataTemplate></ListBox.ItemTemplate>
                     </ListBox>
                 </DockPanel>
             </Border>
         </Grid>
-        <DockPanel Grid.Row="3" Margin="0,11,0,0">
+        <DockPanel Grid.Row="2" Margin="0,11,0,0">
             <Button DockPanel.Dock="Right" x:Name="Export" Style="{StaticResource Primary}" Click="OnExport" IsEnabled="False">Xuất cả bộ ZIP</Button>
-            <TextBlock x:Name="Status" Text="Nhập Excel để xuất ZIP bản nháp." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,12,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="Status" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,12,0" VerticalAlignment="Center"/>
         </DockPanel>
     </Grid>
 </UserControl>

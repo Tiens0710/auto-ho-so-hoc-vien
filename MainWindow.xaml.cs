@@ -61,6 +61,16 @@ public partial class MainWindow : Window
         return aivanban;
     }
 
+    private async void OnImportRoster(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Filter = "Danh sách học viên (*.xlsx)|*.xlsx" };
+        if (dialog.ShowDialog(this) != true) return;
+        if (course is { Learners.Count: > 0 } && MessageBox.Show(this,
+            "Thay danh sách đang hiển thị bằng danh sách trong tệp đã chọn?", "Nhập danh sách học viên",
+            MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        await Import(dialog.FileName, learnersOnly: true);
+    }
+
     private async void OnOpen(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Filter = "Tệp Excel (*.xlsx)|*.xlsx" };
@@ -82,7 +92,7 @@ public partial class MainWindow : Window
         if (DroppedFile(e) is { } file) await Import(file);
     }
 
-    internal async Task Import(string file)
+    internal async Task Import(string file, bool learnersOnly = false)
     {
         if (busy) return;
         busy = true;
@@ -91,12 +101,20 @@ public partial class MainWindow : Window
         try
         {
             var imported = await Task.Run(() => CourseWorkbook.Read(file));
+            if (learnersOnly && course is { } existing)
+            {
+                if (imported.Learners.Count == 0)
+                    throw new InvalidDataException("Tệp chưa có dòng học viên. Danh sách hiện tại vẫn được giữ.");
+                existing.Learners.Clear();
+                existing.Learners.AddRange(imported.Learners);
+                imported = existing;
+            }
             course = imported;
             fields = CourseWorkbook.CourseFields.Select(f => new FieldRow(f.Key, f.Label, imported.Get(f.Key))).ToArray();
             CourseGrid.ItemsSource = fields;
             People.ItemsSource = imported.Learners;
-            SourceName.Text = Path.GetFileName(file);
-            SourceHint.Text = "Tệp Excel đã nhập";
+            if (!learnersOnly) SourceName.Text = Path.GetFileName(file);
+            SourceHint.Text = learnersOnly ? $"Danh sách học viên: {Path.GetFileName(file)}" : "Tệp Excel đã nhập";
             Counts.Text = $"{imported.Learners.Count} học viên";
             Details.SelectedIndex = 0;
             output = null;
@@ -182,12 +200,15 @@ public partial class MainWindow : Window
         EmptyRoster.Visibility = hasLearners ? Visibility.Collapsed : Visibility.Visible;
         EmptyRosterTitle.Text = hasCourse ? "Tệp chưa có dòng học viên" : "Chưa có danh sách học viên";
         EmptyRosterHint.Text = hasCourse
-            ? "Bổ sung danh sách trong Excel rồi mở lại tệp."
+            ? "Bấm Nhập danh sách học viên để lấy dữ liệu từ Excel có sẵn."
             : "Chọn Excel của lớp để xem học viên, điểm và các mục cần bổ sung.";
         CourseGrid.Visibility = hasCourse ? Visibility.Visible : Visibility.Collapsed;
         EmptyCourse.Visibility = hasCourse ? Visibility.Collapsed : Visibility.Visible;
         OpenExcel.IsEnabled = !busy;
-        OpenExcel.Content = hasCourse ? "Đổi tệp Excel" : "Chọn Excel";
+        OpenExcel.Visibility = hasCourse ? Visibility.Collapsed : Visibility.Visible;
+        ImportStrip.Visibility = hasCourse ? Visibility.Visible : Visibility.Collapsed;
+        ChangeWorkbook.IsEnabled = ImportRoster.IsEnabled = ImportEmptyRoster.IsEnabled = !busy;
+        ImportEmptyRoster.Visibility = hasCourse && !hasLearners ? Visibility.Visible : Visibility.Collapsed;
         if (course is not null && !busy)
             foreach (var row in fields) course.Fields[row.Key] = row.Value.Trim();
         var issues = !busy ? course?.Validate(selected) : null;
