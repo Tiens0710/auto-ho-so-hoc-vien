@@ -4,6 +4,9 @@
     <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <Product>Hồ sơ lớp học</Product>
+    <Version>1.0.1</Version>
+    <ApplicationIcon>Assets/mtpc.ico</ApplicationIcon>
+    <Description>Ứng dụng quản lý và tạo hồ sơ lớp học</Description>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
@@ -11,6 +14,7 @@
     <PackageReference Include="ClosedXML" Version="0.105.0" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.3.0" />
     <PackageReference Include="PDFsharp-MigraDoc-WPF" Version="6.2.4" />
+    <Resource Include="Assets/mtpc.jpg;Assets/mtpc.ico" />
     <Content Include="Templates/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

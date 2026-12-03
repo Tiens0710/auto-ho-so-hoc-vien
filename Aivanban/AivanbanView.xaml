@@ -22,14 +22,17 @@
                 </StackPanel>
                 <ComboBox Grid.Column="1" x:Name="Level" MinWidth="137" Margin="0,0,10,0" VerticalContentAlignment="Center"
                           AutomationProperties.Name="Trình độ đào tạo" SelectionChanged="OnLevelChanged"/>
-                <Button Grid.Column="2" Style="{StaticResource Primary}" Click="OnOpen" x:Name="OpenExcel">Chọn Excel</Button>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource Action}" x:Name="MapExcel" Click="OnMapExcel" IsEnabled="False" Margin="0,0,7,0">Ghép cột</Button>
+                    <Button Style="{StaticResource Primary}" Click="OnOpen" x:Name="OpenExcel">Chọn Excel</Button>
+                </StackPanel>
             </Grid>
         </Border>
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
             <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Background="{StaticResource Paper}" Padding="8">
-                <TabControl BorderThickness="0" Background="{StaticResource Paper}">
-                    <TabItem Header="Người học">
+                <TabControl x:Name="DataTabs" BorderThickness="0" Background="{StaticResource Paper}">
+                    <TabItem x:Name="LearnerTab" Header="Người học">
                         <Grid>
                             <DataGrid x:Name="Learners" AutoGenerateColumns="False" IsReadOnly="True" Visibility="Collapsed" Margin="0,5,0,0">
                                 <DataGrid.Columns>
@@ -41,6 +44,7 @@
                                 </DataGrid.Columns>
                             </DataGrid>
                             <StackPanel x:Name="Empty" MaxWidth="275" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <Border Background="#E8F4E8" CornerRadius="12" Width="218" Height="104" Margin="0,0,0,13" ClipToBounds="True"><Image Source="{StaticResource ImportArtwork}" Stretch="Uniform"/></Border>
                                 <TextBlock Text="Chưa có danh sách" TextAlignment="Center" FontWeight="SemiBold" FontSize="19"/>
                                 <TextBlock Text="Chọn trình độ và nhập Excel để kiểm tra người học." TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource Muted}"/>
                             </StackPanel>
@@ -55,17 +59,45 @@
             </Border>
             <Border Grid.Column="2" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Background="{StaticResource Paper}" Padding="13">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Biểu mẫu" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,7"/>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7">
+                        <Button DockPanel.Dock="Right" x:Name="SelectAllForms" Style="{StaticResource Action}" Padding="7,2" MinHeight="26"
+                                Click="OnSelectAll">Chọn cả bộ</Button>
+                        <TextBlock Text="Biểu mẫu" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                    </DockPanel>
                     <Button DockPanel.Dock="Bottom" x:Name="Preview" Click="OnPreview" Style="{StaticResource Action}" Margin="0,7,0,0" IsEnabled="False">Xem trước PDF đã chọn</Button>
                     <ListBox x:Name="Forms" SelectionChanged="OnFormChanged" SelectionMode="Extended" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="5,1"/>
+                                <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="ItemSurface" BorderThickness="2,0,0,0" BorderBrush="Transparent"
+                                                    Background="Transparent" Padding="{TemplateBinding Padding}" Margin="0,0,0,2">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ItemSurface" Property="Background" Value="{StaticResource Frame}"/></Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="ItemSurface" Property="Background" Value="{StaticResource Frame}"/>
+                                                    <Setter TargetName="ItemSurface" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ItemSurface" Property="Background" Value="{StaticResource Tint}"/></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="3,5"/></DataTemplate></ListBox.ItemTemplate>
                     </ListBox>
                 </DockPanel>
             </Border>
         </Grid>
         <DockPanel Grid.Row="3" Margin="0,11,0,0">
-            <Button DockPanel.Dock="Right" x:Name="Export" Style="{StaticResource Primary}" Click="OnExport" IsEnabled="False">Xuất ZIP bản nháp</Button>
-            <TextBlock x:Name="Status" Text="Có thể giữ Ctrl để chọn nhiều mẫu xuất." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,12,0" VerticalAlignment="Center"/>
+            <Button DockPanel.Dock="Right" x:Name="Export" Style="{StaticResource Primary}" Click="OnExport" IsEnabled="False">Xuất cả bộ ZIP</Button>
+            <TextBlock x:Name="Status" Text="Nhập Excel để xuất ZIP bản nháp." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,12,0" VerticalAlignment="Center"/>
         </DockPanel>
     </Grid>
 </UserControl>

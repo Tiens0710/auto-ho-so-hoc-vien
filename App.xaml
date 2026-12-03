@@ -9,6 +9,34 @@
         <SolidColorBrush x:Key="Line" Color="#D9E3DD"/>
         <SolidColorBrush x:Key="Tint" Color="#E4EFE8"/>
         <SolidColorBrush x:Key="Accent" Color="#245A46"/>
+        <DrawingImage x:Key="ImportArtwork">
+            <DrawingImage.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#E8F4E8" Geometry="M 0,0 H 248 V 118 H 0 Z"/>
+                    <GeometryDrawing Brush="#D6EBD8" Geometry="M 31,55 A 28,28 0 1 1 87,55 A 28,28 0 1 1 31,55 M 167,65 A 28,28 0 1 1 223,65 A 28,28 0 1 1 167,65"/>
+                    <GeometryDrawing Brush="White" Geometry="M 35,27 H 96 V 92 H 35 Z">
+                        <GeometryDrawing.Pen><Pen Brush="#398052" Thickness="1.6"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#347247" Geometry="M 35,27 H 96 V 43 H 35 Z"/>
+                    <GeometryDrawing Geometry="M 46,53 H 85 M 46,63 H 85 M 46,73 H 85 M 46,83 H 85 M 46,53 V 83 M 60,53 V 83 M 73,53 V 83 M 85,53 V 83">
+                        <GeometryDrawing.Pen><Pen Brush="#6FA983" Thickness="1.3"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                    <GeometryDrawing Geometry="M 109,60 H 137 M 129,52 L 137,60 129,68">
+                        <GeometryDrawing.Pen><Pen Brush="#48845C" Thickness="2.1"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#BDDDC4" Geometry="M 149,45 H 171 L 177,51 H 216 V 94 H 149 Z">
+                        <GeometryDrawing.Pen><Pen Brush="#408254" Thickness="1.4"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="White" Geometry="M 165,29 H 203 V 72 H 165 Z">
+                        <GeometryDrawing.Pen><Pen Brush="#408254" Thickness="1.4"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                    <GeometryDrawing Geometry="M 173,39 H 195 M 173,46 H 195 M 173,53 H 188">
+                        <GeometryDrawing.Pen><Pen Brush="#70A481" Thickness="1.5"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#4F8D5D" Geometry="M 149,60 H 216 L 211,94 H 149 Z"/>
+                </DrawingGroup>
+            </DrawingImage.Drawing>
+        </DrawingImage>
         <Style TargetType="Button" x:Key="Action">
             <Setter Property="Padding" Value="15,8"/>
             <Setter Property="MinHeight" Value="38"/>

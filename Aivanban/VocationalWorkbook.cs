@@ -25,24 +25,38 @@ internal sealed class VocationalWorkbook
     internal static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("vi-VN");
     internal static string Key(string text) => new(CourseWorkbook.Normalize(text).Where(char.IsLetterOrDigit).ToArray());
 
-    internal static VocationalWorkbook Read(string path)
+    internal static ExcelLayout[] Inspect(string path)
     {
-        if (!string.Equals(Path.GetExtension(path), ".xlsx", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Chọn tệp Excel định dạng .xlsx.");
-        if (new FileInfo(path).Length > 10 * 1024 * 1024)
-            throw new InvalidDataException("Tệp Excel vượt quá 10 MB.");
+        CheckFile(path);
+        using var book = new XLWorkbook(path);
+        return book.Worksheets.SelectMany(sheet => sheet.RowsUsed().Take(12).Select(row =>
+        {
+            var count = row.LastCellUsed()?.Address.ColumnNumber ?? 0;
+            return new ExcelLayout(sheet.Name, row.RowNumber(),
+                Enumerable.Range(1, count).Select(c => Display(row.Cell(c))).ToArray(), false);
+        })).Where(layout => layout.Columns.Count(c => c.Length > 0) >= 2)
+            .Select(layout => layout with { Recognized = ExcelColumns.Complete(ExcelColumns.Suggest(layout)) })
+            .OrderByDescending(layout => layout.Recognized)
+            .ThenByDescending(layout => Key(layout.Sheet) is "sinhvien" or "hocvien" or "hocsinh")
+            .ToArray();
+    }
 
+    internal static VocationalWorkbook Read(string path, ExcelLayout? layout = null, IReadOnlyDictionary<string, int>? overrides = null)
+    {
+        CheckFile(path);
         using var book = new XLWorkbook(path);
         var result = new VocationalWorkbook();
-        var learnerSheet = book.Worksheets.FirstOrDefault(s => Key(s.Name) is "sinhvien" or "hocvien" or "hocsinh");
+        var learnerSheet = layout is null ? book.Worksheets.FirstOrDefault(s => Key(s.Name) is "sinhvien" or "hocvien" or "hocsinh") : book.Worksheet(layout.Sheet);
         if (learnerSheet is null)
         {
             learnerSheet = book.Worksheets.FirstOrDefault(s => FindLearnerHeader(s) is not null);
         }
-        if (learnerSheet is null || FindLearnerHeader(learnerSheet) is not { } header)
+        if (learnerSheet is null || (layout is null ? FindLearnerHeader(learnerSheet) : learnerSheet.Row(layout.HeaderRow)) is not { } header)
             throw new InvalidDataException("Không tìm thấy bảng người học. Cần cột TT hoặc MSSV và cột Họ và tên hoặc cặp Họ đệm, Tên.");
 
         var table = ReadTable(learnerSheet, header);
+        if (layout is not null && !layout.Columns.SequenceEqual(table.Columns))
+            throw new InvalidDataException("Tiêu đề Excel đã thay đổi. Hãy chọn lại tệp để ghép cột.");
         foreach (var sheet in book.Worksheets.Where(s => s != learnerSheet))
             if (sheet.FirstRowUsed() is { } first) result.Tables.TryAdd(Key(sheet.Name), ReadTable(sheet, first));
         result.Tables["sinhvien"] = table;
@@ -55,6 +69,8 @@ internal sealed class VocationalWorkbook
             if (!row.CellsUsed().Any(c => !string.IsNullOrWhiteSpace(c.GetFormattedString()))) continue;
             string Read(params string[] names)
             {
+                if (overrides is not null && overrides.TryGetValue(names[0], out var column))
+                    return column > 0 ? Display(row.Cell(column)) : "";
                 foreach (var alias in names)
                     if (byHeader.TryGetValue(Key(alias), out var index))
                         return Display(row.Cell(index + 1));
@@ -79,6 +95,13 @@ internal sealed class VocationalWorkbook
         return result;
     }
 
+    private static void CheckFile(string path)
+    {
+        if (!string.Equals(Path.GetExtension(path), ".xlsx", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Chọn tệp Excel định dạng .xlsx.");
+        if (new FileInfo(path).Length > 10 * 1024 * 1024)
+            throw new InvalidDataException("Tệp Excel vượt quá 10 MB.");
+    }
     private static IXLRow? FindLearnerHeader(IXLWorksheet sheet) => sheet.RowsUsed().Take(20).FirstOrDefault(row =>
     {
         var keys = row.CellsUsed().Select(c => Key(Display(c))).ToHashSet();

@@ -3,8 +3,10 @@
 
 Ứng dụng có hai mục trong cùng cửa sổ. **Hồ sơ CME** nhập Excel và xuất Word/Excel theo mẫu trường. **AIVANBAN** giữ quy trình hồ sơ đào tạo nghề, gồm nhập Excel, kiểm tra danh sách và xuất PDF/ZIP.
 
-AIVANBAN chạy trực tiếp bằng C# và WPF. ClosedXML đọc Excel, MigraDoc dựng bản nháp PDF và Windows hiển thị PDF ngay trong app. Bản desktop giữ danh mục 18 mẫu theo trình độ. Bố cục là bản dựng tham khảo để đối chiếu với mẫu được đơn vị phê duyệt. Phần quản trị và tra cứu chứng chỉ thuộc dự án web riêng.
+AIVANBAN chạy trực tiếp bằng C# và WPF. ClosedXML đọc Excel, MigraDoc dựng bản nháp PDF và Windows hiển thị PDF ngay trong app. Bản desktop giữ danh mục 18 mẫu theo trình độ. AIVANBAN nhớ trình độ và nhóm mẫu đã chọn trên máy. Khi Excel hợp lệ, bạn có thể chọn Xuất cả bộ ZIP hoặc chỉ xuất các mẫu đang chọn. Khi có lỗi, app mở thẳng tab Kiểm tra dữ liệu. Bố cục là bản dựng tham khảo để đối chiếu với mẫu được đơn vị phê duyệt. Phần quản trị và tra cứu chứng chỉ thuộc dự án web riêng.
 ## Chạy app
+
+Trong mục Hồ sơ CME, chọn **Tải mẫu Excel** để tải file một sheet có sẵn mặc định của trường. Điền thông tin thay đổi theo lớp rồi kéo Excel vào app. App cũng đọc được các file cũ có bốn sheet.
 
 Mở `publish/CmeDesktop.exe` trên Windows x64. Giữ thư mục `publish` nguyên vẹn vì app đọc các mẫu trong thư mục `Templates` nằm cạnh tệp chạy.
 

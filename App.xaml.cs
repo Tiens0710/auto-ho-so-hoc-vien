@@ -30,6 +30,18 @@ public partial class App : Application
             }
             return;
         }
+        if (e.Args is ["--quick-template", var quickOutput])
+        {
+            CourseWorkbook.CreateQuickTemplate(quickOutput);
+            Shutdown(0);
+            return;
+        }
+        if (e.Args is ["--quick-template-demo", var demoOutput])
+        {
+            CourseWorkbook.CreateQuickTemplate(demoOutput, demo: true);
+            Shutdown(0);
+            return;
+        }
         if (e.Args is ["--template", var output])
         {
             CourseWorkbook.CreateTemplate(output);
@@ -50,6 +62,11 @@ public partial class App : Application
             Capture(screenshot, int.Parse(width), int.Parse(height), workbookPath);
             return;
         }
+        if (e.Args is ["--capture-aivanban", var imagePath, var w, var h, var inputPath])
+        {
+            Capture(imagePath, int.Parse(w), int.Parse(h), inputPath, true);
+            return;
+        }
         if (e.Args is ["--check-modules", var testWorkbook, var testLog])
         {
             CheckModules(testWorkbook, testLog);
@@ -58,13 +75,19 @@ public partial class App : Application
         new MainWindow().Show();
     }
 
-    private async void Capture(string path, int width, int height, string workbook)
+    private async void Capture(string path, int width, int height, string workbook, bool showAivanban = false)
     {
         try
         {
             var window = new MainWindow { Width = width, Height = height, ShowInTaskbar = false, Opacity = 0 };
             window.Show();
-            if (workbook != "-") await window.Import(workbook);
+            if (showAivanban)
+            {
+                var settings = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "preview-preferences.json");
+                var view = window.SelectAivanban(settings);
+                if (workbook != "-") await view.ImportAsync(workbook);
+            }
+            else if (workbook != "-") await window.Import(workbook);
             await Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
             var content = (FrameworkElement)window.Content;
             var margin = content.Margin;
@@ -97,10 +120,20 @@ public partial class App : Application
         try
         {
             await window.Import(workbook);
+            if (window.SchoolLogo.Source is null || window.Icon is null)
+                throw new InvalidOperationException("Packaged app branding was not loaded.");
             var learners = window.People.Items.Count;
             if (learners == 0) throw new InvalidOperationException("CME roster did not load.");
             var folder = Path.GetDirectoryName(Path.GetFullPath(log))!;
-            var module = window.SelectAivanban();
+            var settings = Path.Combine(folder, "test-preferences.json");
+            File.WriteAllText(settings, """{"Level":"Sơ cấp","Presets":{"Sơ cấp":[1,9]}}""");
+            var module = window.SelectAivanban(settings);
+            if ((string)module.Level.SelectedItem != "Sơ cấp" || module.Forms.SelectedItems.Count != 2)
+                throw new InvalidOperationException("Saved AIVANBAN selection was not restored.");
+            module.Forms.SelectAll();
+            var reopened = new AivanbanView(settings);
+            if (reopened.Forms.SelectedItems.Count != 11)
+                throw new InvalidOperationException("Updated AIVANBAN selection was not saved.");
             var vocationalPath = Path.Combine(folder, "AIVANBAN-kiem-thu.xlsx");
             VocationalWorkbook.SaveTemplate(vocationalPath);
             using (var fixture = new XLWorkbook(vocationalPath))
@@ -119,6 +152,8 @@ public partial class App : Application
             }
             if (await module.ImportAsync(vocationalPath) != 27)
                 throw new InvalidOperationException("AIVANBAN roster did not load.");
+            if (!module.Export.IsEnabled || !Equals(module.Export.Content, "Xuất cả bộ ZIP"))
+                throw new InvalidOperationException("Valid Excel did not enable the full archive action.");
             var training = VocationalWorkbook.Read(vocationalPath);
             if (training.Errors.Count != 0) throw new InvalidOperationException(string.Join(", ", training.Errors));
             foreach (var level in VocationalForms.Levels)
@@ -142,10 +177,31 @@ public partial class App : Application
                 if (preview.PageImage.Source is null) throw new InvalidOperationException(preview.PageLabel.Text);
             }
             finally { preview.Close(); }
+            var columns = new ExcelColumns(Path.Combine(folder, "excel-column-mappings.json"));
+            var customPath = Path.Combine(folder, "AIVANBAN-tieu-de-khac.xlsx");
+            using (var custom = new XLWorkbook())
+            {
+                var sheet = custom.AddWorksheet("Danh sách");
+                sheet.Cell("A1").Value = "Mã nội bộ";
+                sheet.Cell("B1").Value = "Tên đầy đủ";
+                sheet.Cell("C1").Value = "Sinh ngày";
+                sheet.Cell("A2").Value = "TEST-01";
+                sheet.Cell("B2").Value = "Học viên kiểm thử";
+                sheet.Cell("C2").Value = "15/11/2004";
+                custom.SaveAs(customPath);
+            }
+            var layout = VocationalWorkbook.Inspect(customPath).First();
+            if (layout.Recognized) throw new InvalidOperationException("Unexpected automatic custom header match.");
+            var mapping = new Dictionary<string, int> { ["TT"] = 1, ["Họ và tên"] = 2, ["Ngày sinh"] = 3 };
+            if (!columns.Save(layout, mapping)) throw new InvalidOperationException("Could not save mapping.");
+            var nextFile = Path.Combine(folder, "AIVANBAN-tieu-de-khac-lop-2.xlsx");
+            File.Copy(customPath, nextFile, overwrite: true);
+            if (await module.ImportAsync(nextFile) != 1 || !module.Export.IsEnabled)
+                throw new InvalidOperationException("Custom mapping was not applied to the next workbook.");
             window.SelectCme();
             if (window.People.Items.Count != learners || !ReferenceEquals(window.SelectAivanban(), module))
                 throw new InvalidOperationException("Changing module lost the workspace.");
-            File.WriteAllText(log, $"PASS: CME ({learners} learners), native AIVANBAN (27 learners), 3 ZIP files, 33 PDFs, native PDF preview.");
+            File.WriteAllText(log, $"PASS: CME ({learners} learners), native AIVANBAN (27 learners), saved selections, remembered Excel columns, quick export button, 3 ZIP files, 33 PDFs, native PDF preview.");
                 window.Close();
             Shutdown(0);
         }

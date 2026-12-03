@@ -25,6 +25,14 @@ public partial class MainWindow : Window
         Refresh();
     }
 
+    private void OnAbout(object sender, RoutedEventArgs e)
+    {
+        var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3);
+        MessageBox.Show(this,
+            $"Hồ sơ lớp học · Phiên bản {version}\nTrường Trung cấp Miền Tây\n\nHồ sơ CME xuất Word và Excel. AIVANBAN xuất PDF và ZIP. Phần nhập và xuất dữ liệu chạy trên máy.",
+            "Giới thiệu ứng dụng", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     private void OnCmeModule(object sender, RoutedEventArgs e) => SelectCme();
 
     private void OnAivanbanModule(object sender, RoutedEventArgs e) => SelectAivanban();
@@ -38,11 +46,11 @@ public partial class MainWindow : Window
         AllowDrop = true;
     }
 
-    internal AivanbanView SelectAivanban()
+    internal AivanbanView SelectAivanban(string? preferencesPath = null)
     {
         if (aivanban is null)
         {
-            aivanban = new AivanbanView();
+            aivanban = preferencesPath is null ? new AivanbanView() : new AivanbanView(preferencesPath);
             AivanbanModule.Content = aivanban;
         }
         CmeModule.Visibility = Visibility.Collapsed;
@@ -108,11 +116,11 @@ public partial class MainWindow : Window
 
     private void OnTemplate(object sender, RoutedEventArgs e)
     {
-        var dialog = new SaveFileDialog { Filter = "Tệp Excel (*.xlsx)|*.xlsx", FileName = "Mau_nhap_ho_so_CME.xlsx" };
+        var dialog = new SaveFileDialog { Filter = "Tệp Excel (*.xlsx)|*.xlsx", FileName = "Mau-ho-so-CME.xlsx" };
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            CourseWorkbook.CreateTemplate(dialog.FileName);
+            CourseWorkbook.CreateQuickTemplate(dialog.FileName);
             Status.Text = $"Đã lưu mẫu {Path.GetFileName(dialog.FileName)}.";
         }
         catch (Exception ex) { Status.Text = "Không lưu được mẫu. " + ex.Message; }
