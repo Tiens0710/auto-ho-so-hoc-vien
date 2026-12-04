@@ -86,6 +86,7 @@ def word(root, key):
             4: [('Anh (chị):', 'LearnerName'), ('Giới tính:', 'Gender')],
             5: [('Ngày sinh:', 'Birth'), ('Nơi sinh:', 'Birthplace'), ('Dân tộc:', 'Ethnicity')],
             6: [('Đơn vị công tác:', 'Unit')], 7: [('Điện thoại:', 'Phone')],
+            9: [('Trình độ đào tạo:', 'CourseFormat')],
         }.items():
             for nodes in text_groups(children[i]):
                 line = ''.join(node.text or '' for node in nodes)

@@ -222,8 +222,11 @@ public partial class App : Application
             if (window.People.Items.Count != 27 || window.People.Items[0] is not Learner { Name: "Nguyễn Kiểm Thử Học viên 01" }
                 || window.SourceName.Text != Path.GetFileName(threeSheets))
                 throw new InvalidOperationException("Separate roster import failed.");
+            await window.Import(customPath, learnersOnly: true);
+            if (window.People.Items.Count != 27)
+                throw new InvalidOperationException("An incompatible roster replaced the current learners.");
             File.WriteAllText(log, $"PASS: CME ({learners} learners), native AIVANBAN (27 learners), saved selections, remembered Excel columns, quick export button, 3 ZIP files, 33 PDFs, native PDF preview.");
-                window.Close();
+            window.Close();
             Shutdown(0);
         }
         catch (Exception exception)

@@ -104,6 +104,7 @@ public partial class MainWindow : Window
     internal async Task Import(string file, bool learnersOnly = false)
     {
         if (busy) return;
+        if (learnersOnly) CommitEdits();
         busy = true;
         Refresh();
         Status.Text = "Đang đọc Excel…";
@@ -124,7 +125,7 @@ public partial class MainWindow : Window
                 .Select(f => new DocumentRow(f.Key, f.Title, imported.Document(f.Key))).ToArray();
             CourseGrid.ItemsSource = fields;
             DocumentGrid.ItemsSource = documents;
-            People.ItemsSource = imported.Learners;
+            People.ItemsSource = imported.Learners.ToArray();
             if (!learnersOnly) SourceName.Text = Path.GetFileName(file);
             SourceHint.Text = learnersOnly ? $"Danh sách học viên: {Path.GetFileName(file)}" : "Tệp Excel đã nhập";
             Counts.Text = $"{imported.Learners.Count} học viên";
@@ -159,11 +160,7 @@ public partial class MainWindow : Window
     private async void OnExport(object sender, RoutedEventArgs e)
     {
         if (course is not { Learners.Count: > 0 } input || busy) return;
-        CourseGrid.CommitEdit(DataGridEditingUnit.Cell, true);
-        CourseGrid.CommitEdit(DataGridEditingUnit.Row, true);
-        DocumentGrid.CommitEdit(DataGridEditingUnit.Cell, true);
-        DocumentGrid.CommitEdit(DataGridEditingUnit.Row, true);
-        Refresh();
+        CommitEdits();
         var selected = Selected();
         if (selected.Length == 0) return;
         var dialog = new OpenFolderDialog { Title = "Chọn thư mục lưu bộ hồ sơ" };
@@ -198,6 +195,16 @@ public partial class MainWindow : Window
 
     private void OnFieldEdited(object sender, DataGridCellEditEndingEventArgs e) =>
         Dispatcher.BeginInvoke(Refresh, DispatcherPriority.Background);
+
+    private void CommitEdits()
+    {
+        foreach (var grid in new[] { CourseGrid, DocumentGrid })
+        {
+            grid.CommitEdit(DataGridEditingUnit.Cell, true);
+            grid.CommitEdit(DataGridEditingUnit.Row, true);
+        }
+        Refresh();
+    }
 
     private void OnSelectionChanged(object sender, RoutedEventArgs e) =>
         Dispatcher.BeginInvoke(Refresh, DispatcherPriority.Background);

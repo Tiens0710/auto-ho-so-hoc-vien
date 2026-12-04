@@ -25,6 +25,9 @@ public sealed class CourseWorkbook
     public string Get(string key) => Fields.GetValueOrDefault(key, "");
     public DocumentInfo Document(string key) => Documents.GetValueOrDefault(key, new("", ""));
 
+    internal static bool TryParseDocumentDate(string value, out DateTime date) =>
+        DateTime.TryParseExact(value, "d/M/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+
     public static readonly (string Key, string Label)[] CourseFields =
     [
         ("Topic", "Tên chuyên đề"), ("StudyDate", "Ngày học"), ("AdmissionDate", "Ngày nhập học"),
@@ -171,10 +174,10 @@ public sealed class CourseWorkbook
         foreach (var form in ExportService.Forms.Where(f => forms.Contains(f.Key) && f.Code.Length > 0))
         {
             var data = Document(form.Key);
-            if (ExportService.RequiresBasis(form.Key) && data.Basis.Length == 0)
-                issues.Add(new("Số văn bản", $"{form.Title} chưa có căn cứ pháp lý."));
             if (data.Number.Length == 0 || data.Date.Length == 0)
                 issues.Add(new("Số văn bản", $"{form.Title} còn thiếu số hoặc ngày ban hành."));
+            if (data.Date.Length > 0 && !TryParseDocumentDate(data.Date, out _))
+                issues.Add(new("Số văn bản", $"{form.Title} có ngày ban hành sai định dạng. Dùng dd/mm/yyyy."));
         }
         if (forms.Overlaps(["admission-council", "admission-minutes"]) && !Members.Any(m => m.Council == "admission"))
             issues.Add(new("Hội đồng", "Chưa có danh sách hội đồng tuyển sinh."));

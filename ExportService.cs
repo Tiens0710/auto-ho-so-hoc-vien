@@ -33,9 +33,6 @@ public static partial class ExportService
         new("completion", "Quyết định công nhận hoàn thành", "QĐ-TCMT", false)
     ];
 
-    public static bool RequiresBasis(string key) =>
-        key is "admission-council" or "admission-result" or "opening" or "completion" or "exam-council" or "exam-plan";
-
     public static string Export(CourseWorkbook course, IReadOnlyList<FormDefinition> forms, string parent, bool omitEthnicity)
     {
         if (course.Learners.Count == 0 || forms.Count == 0) throw new InvalidDataException("Cần có học viên và ít nhất một văn bản.");
@@ -77,6 +74,14 @@ public static partial class ExportService
         var body = doc.Root!.Element(W + "body")!;
         if (form.Key == "notice")
         {
+            if (omitEthnicity)
+                foreach (var paragraph in body.Descendants(W + "p").Where(p => HasToken(p, "Ethnicity")))
+                {
+                    var lastTab = paragraph.Descendants(W + "tab").LastOrDefault();
+                    if (lastTab is null) continue;
+                    foreach (var text in paragraph.Descendants().SkipWhile(node => node != lastTab).Where(node => node.Name == W + "t"))
+                        text.Value = "";
+                }
             var elements = body.Elements().Where(e => e.Name != W + "sectPr").ToArray();
             var section = body.Element(W + "sectPr")!;
             foreach (var e in elements) e.Remove();
@@ -146,7 +151,7 @@ public static partial class ExportService
             FillRepeated(basisSlots, clauses.Length, (paragraph, i) =>
             {
                 var nodes = paragraph.Descendants(W + "t").ToArray();
-                var marker = nodes.First(node => HasToken(node.Parent!, basisKey));
+                var marker = nodes.First(node => IsToken(node, basisKey));
                 foreach (var node in nodes) node.Value = node == marker ? clauses[i] : "";
             });
         }
@@ -261,9 +266,9 @@ public static partial class ExportService
         if (key.StartsWith("Date:"))
         {
             var date = c.Document(key[5..]).Date;
-            return DateTime.TryParse(date, Vietnamese, DateTimeStyles.None, out var parsed)
+            return CourseWorkbook.TryParseDocumentDate(date, out var parsed)
                 ? parsed.ToString("'ngày' dd 'tháng' MM 'năm' yyyy")
-                : date.Length == 0 ? "ngày …… tháng …… năm ……" : date;
+                : "ngày …… tháng …… năm ……";
         }
         return key switch
         {
@@ -297,7 +302,8 @@ public static partial class ExportService
     }
 
     private static string WordText(XElement e) => string.Concat(e.Descendants(W + "t").Select(t => t.Value)).Trim();
-    private static bool HasToken(XElement e, string key) => e.Descendants(W + "t").Any(t => t.Value.Contains("{{" + key + "}}"));
+    private static bool HasToken(XElement e, string key) => e.Descendants(W + "t").Any(node => IsToken(node, key));
+    private static bool IsToken(XElement node, string key) => node.Value.Contains("{{" + key + "}}", StringComparison.Ordinal);
     private static bool IsPass(string value) => CourseWorkbook.Normalize(value) == "dat";
     private static string Draft(string value) => value.Length == 0 ? "…………" : value;
     private static string Describe(Member m) => JoinDetails(m.Position, m.Role);
