@@ -19,6 +19,14 @@ Trong sheet Hội đồng, điền **Tuyển sinh** hoặc **Thi** ở cột H�
 
 Mẫu dùng thông tin của trường. Nếu ô căn cứ pháp lý trong Excel để trống, Word giữ các căn cứ có sẵn trong mẫu. Phụ lục công nhận chỉ đưa vào học viên có kết quả **Đạt**. Bản dự thảo để chỗ điền khi dữ liệu chưa đủ.
 
+## Chấm trắc nghiệm
+
+Trong mục **Chấm trắc nghiệm**, tải **Phiếu PDF** và in A4 dọc ở kích thước thực (100%). Tải **Mẫu Excel**, nhập mã đề và chuỗi 40 đáp án A–D trên sheet **Đáp án**. Có thể thêm số báo danh và họ tên ở sheet **Học viên** để ghép tên vào bảng điểm.
+
+Chọn **Nạp đáp án** một lần cho phiên chấm, rồi chọn hoặc kéo nhiều ảnh phiếu vào cửa sổ. Ảnh cần thấy rõ cả bốn mốc ở góc. Ứng dụng ưu tiên bốn mốc góc để xoay và nắn ảnh về chiều đọc. Nếu thiếu mốc góc, ứng dụng thử đối chiếu các mốc bên trong phiếu. Số báo danh, mã đề và đáp án được đọc trên ảnh đã căn. Mỗi câu đúng được 0,25 điểm. Các mục có dấu ? cần đối chiếu ảnh. Sửa dữ liệu trong khung **Kiểm tra phiếu**, chọn **Lưu và chấm lại**, rồi xuất Excel. Excel chỉ gồm các bài đã chấm.
+
+Tài liệu in thử 80 câu gồm [phiếu PDF](Samples/OMR/Phieu-tra-loi-trac-nghiem-MTPC-80-cau.pdf) và [mẫu Excel đáp án](Samples/OMR/Mau-dap-an-MTPC-80-cau.xlsx). Mô-đun chấm hiện hỗ trợ phiếu MTPC 40 câu.
+
 ## Biên dịch
 
 Dùng SDK .NET 10 trên Windows x64. Repo chứa mã nguồn. Để xuất hồ sơ theo mẫu nội bộ, chuẩn bị thư mục Templates trên máy trước khi đóng gói. Với bộ hồ sơ Tăng huyết áp đã được chuẩn hóa của trường, chạy lệnh sau từ thư mục dự án bằng Python có cài lxml.

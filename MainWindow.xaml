@@ -30,6 +30,7 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="CmeModuleButton" Click="OnCmeModule" Style="{StaticResource Primary}" Margin="0,0,7,0">Hồ sơ lớp học</Button>
                     <Button x:Name="AivanbanModuleButton" Click="OnAivanbanModule" Style="{StaticResource Action}" Margin="0,0,7,0">AIVANBAN</Button>
+                    <Button x:Name="OmrModuleButton" Click="OnOmrModule" Style="{StaticResource Action}" Margin="0,0,7,0">Chấm trắc nghiệm</Button>
                     <Button Click="OnAbout" Style="{StaticResource Action}">Giới thiệu</Button>
                 </StackPanel>
             </Grid>
@@ -182,6 +183,7 @@
         </Grid>
             </Grid>
             <ContentControl x:Name="AivanbanModule" Visibility="Collapsed"/>
+            <ContentControl x:Name="OmrModule" Visibility="Collapsed"/>
         </Grid>
     </DockPanel>
 </Window>

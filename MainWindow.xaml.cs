@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using CmeDesktop.Aivanban;
+using CmeDesktop.Omr;
 
 namespace CmeDesktop;
 
@@ -30,7 +31,7 @@ public partial class MainWindow : Window
     {
         var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3);
         MessageBox.Show(this,
-            $"MTPC · Phiên bản {version}\nTrường Trung cấp Miền Tây\n\nHồ sơ lớp học xuất Word và Excel. AIVANBAN xuất PDF và ZIP. Phần nhập và xuất dữ liệu chạy trên máy.",
+            $"MTPC · Phiên bản {version}\nTrường Trung cấp Miền Tây\n\nHồ sơ lớp học xuất Word và Excel. AIVANBAN xuất PDF và ZIP. Chấm trắc nghiệm đọc phiếu MTPC 40 câu từ ảnh. Phần nhập và xuất dữ liệu chạy trên máy.",
             "Giới thiệu ứng dụng", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -40,6 +41,8 @@ public partial class MainWindow : Window
 
     internal void SelectCme()
     {
+        OmrModule.Visibility = Visibility.Collapsed;
+        OmrModuleButton.Style = (Style)FindResource("Action");
         AivanbanModule.Visibility = Visibility.Collapsed;
         CmeModule.Visibility = Visibility.Visible;
         CmeModuleButton.Style = (Style)FindResource("Primary");
@@ -56,10 +59,26 @@ public partial class MainWindow : Window
         }
         CmeModule.Visibility = Visibility.Collapsed;
         AivanbanModule.Visibility = Visibility.Visible;
+        OmrModule.Visibility = Visibility.Collapsed;
+        OmrModuleButton.Style = (Style)FindResource("Action");
         CmeModuleButton.Style = (Style)FindResource("Action");
         AivanbanModuleButton.Style = (Style)FindResource("Primary");
         AllowDrop = false;
         return aivanban;
+    }
+
+    private void OnOmrModule(object sender, RoutedEventArgs e) => SelectOmr();
+
+    internal void SelectOmr()
+    {
+        OmrModule.Content ??= new OmrView();
+        CmeModule.Visibility = Visibility.Collapsed;
+        AivanbanModule.Visibility = Visibility.Collapsed;
+        OmrModule.Visibility = Visibility.Visible;
+        CmeModuleButton.Style = (Style)FindResource("Action");
+        AivanbanModuleButton.Style = (Style)FindResource("Action");
+        OmrModuleButton.Style = (Style)FindResource("Primary");
+        AllowDrop = false;
     }
 
     private async void OnImportRoster(object sender, RoutedEventArgs e)

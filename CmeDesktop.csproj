@@ -14,7 +14,7 @@
     <PackageReference Include="ClosedXML" Version="0.105.0" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.3.0" />
     <PackageReference Include="PDFsharp-MigraDoc-WPF" Version="6.2.4" />
-    <Resource Include="Assets/mtpc.jpg;Assets/mtpc.ico" />
+    <Resource Include="Assets/mtpc.jpg;Assets/mtpc.ico;Assets/MTPC-40.pdf" />
     <Content Include="Templates/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
