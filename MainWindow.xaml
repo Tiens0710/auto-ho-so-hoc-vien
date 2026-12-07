@@ -31,6 +31,7 @@
                     <Button x:Name="CmeModuleButton" Click="OnCmeModule" Style="{StaticResource Primary}" Margin="0,0,7,0">Hồ sơ lớp học</Button>
                     <Button x:Name="AivanbanModuleButton" Click="OnAivanbanModule" Style="{StaticResource Action}" Margin="0,0,7,0">AIVANBAN</Button>
                     <Button x:Name="OmrModuleButton" Click="OnOmrModule" Style="{StaticResource Action}" Margin="0,0,7,0">Chấm trắc nghiệm</Button>
+                    <Button x:Name="InventoryModuleButton" Click="OnInventoryModule" Style="{StaticResource Action}" Margin="0,0,7,0">Quản lý vật tư</Button>
                     <Button Click="OnAbout" Style="{StaticResource Action}">Giới thiệu</Button>
                 </StackPanel>
             </Grid>
@@ -184,6 +185,7 @@
             </Grid>
             <ContentControl x:Name="AivanbanModule" Visibility="Collapsed"/>
             <ContentControl x:Name="OmrModule" Visibility="Collapsed"/>
+            <ContentControl x:Name="InventoryModule" Visibility="Collapsed"/>
         </Grid>
     </DockPanel>
 </Window>

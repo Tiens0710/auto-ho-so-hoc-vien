@@ -53,7 +53,7 @@ public static partial class ExportService
                 var folder = Path.Combine(temporary, form.Folder);
                 Directory.CreateDirectory(folder);
                 var target = Path.Combine(folder, $"{form.Title}{form.Extension}");
-                File.Copy(Path.Combine(AppContext.BaseDirectory, "Templates", form.Key + form.Extension), target);
+                CopyEmbeddedTemplate(form.Key + form.Extension, target);
                 if (form.Sheet) ExportSheet(course, form, target);
                 else ExportWord(course, form, target, omitEthnicity);
             }
@@ -64,6 +64,15 @@ public static partial class ExportService
         {
             if (Directory.Exists(temporary)) Directory.Delete(temporary, true);
         }
+    }
+
+    private static void CopyEmbeddedTemplate(string filename, string target)
+    {
+        var resourceName = "CmeDesktop.Templates." + filename;
+        using var source = typeof(ExportService).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new FileNotFoundException("Không tìm thấy mẫu hồ sơ đã đóng gói: " + filename);
+        using var destination = File.Create(target);
+        source.CopyTo(destination);
     }
 
     private static void ExportWord(CourseWorkbook course, FormDefinition form, string path, bool omitEthnicity)

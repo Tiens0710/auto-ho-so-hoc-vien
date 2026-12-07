@@ -19,17 +19,17 @@ internal static class OmrComparison
             for (var i = 0; i < paper.Answers.Length; i++)
             {
                 var answer = paper.Answers[i];
-                if (key is not null)
+                if (key?.Length == paper.Answers.Length)
                 {
                     var correct = key[i];
-                    DrawBubble(drawing, i, correct, KeyOutline);
+                    DrawBubble(drawing, i, correct, KeyOutline, paper.Answers.Length);
                     if (answer is >= 'A' and <= 'D' && answer != correct)
-                        DrawBubble(drawing, i, answer, WrongOutline);
+                        DrawBubble(drawing, i, answer, WrongOutline, paper.Answers.Length);
                 }
                 if (answer == '?')
                 {
-                    var first = OmrReader.AnswerCenter(i, 0);
-                    var last = OmrReader.AnswerCenter(i, 3);
+                    var first = OmrReader.AnswerCenter(i, 0, paper.Answers.Length);
+                    var last = OmrReader.AnswerCenter(i, 3, paper.Answers.Length);
                     drawing.DrawRoundedRectangle(null, ReviewOutline,
                         new Rect(first.X - 3.4, first.Y - 3.8, last.X - first.X + 6.8, 7.6), 1.1, 1.1);
                 }
@@ -40,8 +40,8 @@ internal static class OmrComparison
         return image;
     }
 
-    private static void DrawBubble(DrawingContext drawing, int question, char answer, Pen pen) =>
-        drawing.DrawEllipse(null, pen, OmrReader.AnswerCenter(question, answer - 'A'), 2.65, 2.65);
+    private static void DrawBubble(DrawingContext drawing, int question, char answer, Pen pen, int count) =>
+        drawing.DrawEllipse(null, pen, OmrReader.AnswerCenter(question, answer - 'A', count), 2.65, 2.65);
 
     private static Pen Outline(byte r, byte g, byte b, double thickness, DashStyle? dash = null)
     {

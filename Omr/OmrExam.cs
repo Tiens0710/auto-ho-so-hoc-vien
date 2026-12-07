@@ -22,8 +22,8 @@ internal sealed record OmrExam(Dictionary<string, string> Keys, Dictionary<strin
             var code = ReadCode(row.Cell(1), 3);
             var answers = NormalizeAnswers(row.Cell(2).GetString());
             if (code.Length == 0 && answers.Length == 0) continue;
-            if (!IsCode(code, 3) || answers.Length != 40 || answers.Any(c => c is not ('A' or 'B' or 'C' or 'D')))
-                throw new InvalidDataException($"Sheet Đáp án, dòng {row.RowNumber()}: cần mã đề 3 số và đủ 40 đáp án A–D.");
+            if (!IsCode(code, 3) || answers.Length is not (40 or 80) || answers.Any(c => c is not ('A' or 'B' or 'C' or 'D')))
+                throw new InvalidDataException($"Sheet Đáp án, dòng {row.RowNumber()}: cần mã đề 3 số và đủ số đáp án A–D theo mẫu phiếu (40 hoặc 80).");
             if (!keys.TryAdd(code, answers))
                 throw new InvalidDataException($"Mã đề {code} bị trùng trong sheet Đáp án.");
         }
@@ -54,11 +54,11 @@ internal sealed record OmrExam(Dictionary<string, string> Keys, Dictionary<strin
     {
         using var book = new XLWorkbook();
         var key = book.AddWorksheet("Đáp án");
-        Header(key, "Mã đề", "Đáp án từ câu 1 đến 40");
+        Header(key, "Mã đề", "Đáp án theo thứ tự câu");
         key.Column(1).Width = 14;
         key.Column(2).Width = 65;
         key.Column(1).Style.NumberFormat.Format = "@";
-        key.Cell("D2").Value = "Mỗi mã đề một dòng. Nhập 40 ký tự A–D vào một ô. Có thể thêm khoảng trắng.";
+        key.Cell("D2").Value = "Mỗi mã đề một dòng. Nhập các đáp án A–D vào một ô theo đúng số câu của phiếu. Có thể thêm khoảng trắng.";
         var roster = book.AddWorksheet("Học viên");
         Header(roster, "Số báo danh", "Họ và tên");
         roster.Column(1).Width = 19;

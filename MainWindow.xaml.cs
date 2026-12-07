@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using CmeDesktop.Aivanban;
 using CmeDesktop.Omr;
+using CmeDesktop.Inventory;
 
 namespace CmeDesktop;
 
@@ -31,7 +32,7 @@ public partial class MainWindow : Window
     {
         var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3);
         MessageBox.Show(this,
-            $"MTPC · Phiên bản {version}\nTrường Trung cấp Miền Tây\n\nHồ sơ lớp học xuất Word và Excel. AIVANBAN xuất PDF và ZIP. Chấm trắc nghiệm đọc phiếu MTPC 40 câu từ ảnh. Phần nhập và xuất dữ liệu chạy trên máy.",
+            $"MTPC · Phiên bản {version}\nTrường Trung cấp Miền Tây\n\nHồ sơ lớp học xuất Word và Excel. AIVANBAN xuất PDF và ZIP. Chấm trắc nghiệm đọc phiếu MTPC từ ảnh. Quản lý vật tư theo sơ đồ và mã QR.",
             "Giới thiệu ứng dụng", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -41,13 +42,7 @@ public partial class MainWindow : Window
 
     internal void SelectCme()
     {
-        OmrModule.Visibility = Visibility.Collapsed;
-        OmrModuleButton.Style = (Style)FindResource("Action");
-        AivanbanModule.Visibility = Visibility.Collapsed;
-        CmeModule.Visibility = Visibility.Visible;
-        CmeModuleButton.Style = (Style)FindResource("Primary");
-        AivanbanModuleButton.Style = (Style)FindResource("Action");
-        AllowDrop = true;
+        ShowModule(CmeModule);
     }
 
     internal AivanbanView SelectAivanban(string? preferencesPath = null)
@@ -57,13 +52,7 @@ public partial class MainWindow : Window
             aivanban = preferencesPath is null ? new AivanbanView() : new AivanbanView(preferencesPath);
             AivanbanModule.Content = aivanban;
         }
-        CmeModule.Visibility = Visibility.Collapsed;
-        AivanbanModule.Visibility = Visibility.Visible;
-        OmrModule.Visibility = Visibility.Collapsed;
-        OmrModuleButton.Style = (Style)FindResource("Action");
-        CmeModuleButton.Style = (Style)FindResource("Action");
-        AivanbanModuleButton.Style = (Style)FindResource("Primary");
-        AllowDrop = false;
+        ShowModule(AivanbanModule);
         return aivanban;
     }
 
@@ -72,13 +61,27 @@ public partial class MainWindow : Window
     internal void SelectOmr()
     {
         OmrModule.Content ??= new OmrView();
-        CmeModule.Visibility = Visibility.Collapsed;
-        AivanbanModule.Visibility = Visibility.Collapsed;
-        OmrModule.Visibility = Visibility.Visible;
-        CmeModuleButton.Style = (Style)FindResource("Action");
-        AivanbanModuleButton.Style = (Style)FindResource("Action");
-        OmrModuleButton.Style = (Style)FindResource("Primary");
-        AllowDrop = false;
+        ShowModule(OmrModule);
+    }
+
+    private void OnInventoryModule(object sender, RoutedEventArgs e)
+    {
+        InventoryModule.Content ??= new InventoryView();
+        ShowModule(InventoryModule);
+    }
+
+    private void ShowModule(FrameworkElement active)
+    {
+        foreach (var (view, button) in new (FrameworkElement, Button)[]
+        {
+            (CmeModule, CmeModuleButton), (AivanbanModule, AivanbanModuleButton),
+            (OmrModule, OmrModuleButton), (InventoryModule, InventoryModuleButton)
+        })
+        {
+            view.Visibility = view == active ? Visibility.Visible : Visibility.Collapsed;
+            button.Style = (Style)FindResource(view == active ? "Primary" : "Action");
+        }
+        AllowDrop = active == CmeModule;
     }
 
     private async void OnImportRoster(object sender, RoutedEventArgs e)

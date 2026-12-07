@@ -40,14 +40,18 @@ internal sealed class OmrPaper(string path, OmrScan? scan, string? error = null)
             if (exam is null) issues.Add("Chưa nạp Excel đáp án");
             else
             {
-                if (OmrExam.IsCode(FormCode, 3) && !exam.Keys.ContainsKey(FormCode)) issues.Add("Mã đề chưa có đáp án");
+                if (OmrExam.IsCode(FormCode, 3))
+                {
+                    if (!exam.Keys.TryGetValue(FormCode, out var examKey)) issues.Add("Mã đề chưa có đáp án");
+                    else if (examKey.Length != Answers.Length) issues.Add($"Đáp án có {examKey.Length} câu, phiếu có {Answers.Length} câu");
+                }
                 if (OmrExam.IsCode(StudentId, 6) && exam.Students.Count > 0 && StudentName.Length == 0)
                     issues.Add("Số báo danh ngoài danh sách");
             }
             if (issues.Count == 0 && exam is not null && exam.Keys.TryGetValue(FormCode, out var key))
             {
                 Correct = Answers.Zip(key).Count(pair => pair.First == pair.Second);
-                Score = Correct * .25m;
+                Score = Math.Round(Correct.Value * 10m / Answers.Length, 2, MidpointRounding.AwayFromZero);
             }
             Status = issues.Count == 0 ? "Đã chấm" : string.Join(" · ", issues);
         }

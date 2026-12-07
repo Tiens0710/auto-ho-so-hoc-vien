@@ -16,8 +16,13 @@ internal static class OmrReader
     // Millimetres in the MTPC-40 PDF, measured from the top left.
     private static double TopY(double y) => y * 1.8;
     private static double AnswerY(double y) => 154.8 + (y - 86) * 2.42;
-    internal static Point AnswerCenter(int question, int choice) =>
-        new(28.1 + (question / 10) * 46.7 + choice * 7.15, AnswerY(89.3 + (question % 10) * 4.6));
+    internal static Point AnswerCenter(int question, int choice, int count)
+    {
+        var perColumn = count / 4;
+        var y = count == 80 ? (80 + (question % perColumn + .5) * 4.65) * 1.60
+            : AnswerY(89.3 + (question % perColumn) * 4.6);
+        return new Point(28.1 + (question / perColumn) * 46.7 + choice * 7.15, y);
+    }
 
     private static readonly Point[] CornerMarks = [new(7, 12.6), new(203, 12.6), new(203, 284.1471), new(7, 284.1471)];
     private static readonly Point[] InnerMarks =
@@ -28,6 +33,14 @@ internal static class OmrReader
                 from y in new[] { 31d, 67.5 }
                 select new Point(x, TopY(y))).ToArray();
 
+    private static readonly Point[] Corners80 = [new(7, 8.8), new(203, 8.8), new(203, 288), new(7, 288)];
+    private static readonly Point[] AnswerMarks80 =
+        (from column in Enumerable.Range(0, 5)
+         from row in Enumerable.Range(0, 5)
+         select new Point(12.4 + column * 46.7, (80 + row * 23.25) * 1.60)).ToArray();
+    private static readonly Point[] DigitMarks80 =
+        InnerMarks.Skip(15).Select(point => new Point(point.X, point.Y * (1.60 / 1.80))).ToArray();
+
     public static OmrScan Read(string path)
     {
         var image = Raster.Load(path);
@@ -36,14 +49,14 @@ internal static class OmrReader
         var aligned = Rectify(image, transform);
         var student = ReadDigits(149.5, 6);
         var code = ReadDigits(182.5, 3);
-        var answers = new char[40];
+        var answers = new char[transform.QuestionCount];
         for (var question = 0; question < answers.Length; question++)
         {
             if (!transform.HasReliableRow(question)) { answers[question] = '?'; continue; }
             var index = question;
             answers[question] = Choose(4, choice =>
             {
-                var center = AnswerCenter(index, choice);
+                var center = AnswerCenter(index, choice, answers.Length);
                 return Fill(aligned, center.X, center.Y, 1.9);
             }, "ABCD", '-');
         }
@@ -52,7 +65,7 @@ internal static class OmrReader
 
         string ReadDigits(double left, int count) => new(Enumerable.Range(0, count).Select(col =>
             Choose(10, digit => Fill(aligned, left + (col + .5) * 4.6,
-                TopY(31 + (digit + .5) * 3.65), 1.62), "0123456789", '?')).ToArray());
+                (31 + (digit + .5) * 3.65) * (transform.QuestionCount == 80 ? 1.60 : 1.80), 1.62), "0123456789", '?')).ToArray());
     }
 
     private static char Choose(int count, Func<int, double> score, string symbols, char blank)
@@ -99,7 +112,7 @@ internal static class OmrReader
                 1 => -point.X / image.Width + point.Y / image.Height,
                 2 => -point.X / image.Width - point.Y / image.Height,
                 _ => point.X / image.Width - point.Y / image.Height
-            }).Take(5).ToArray()).ToArray();
+            }).Take(9).ToArray()).ToArray();
 
         foreach (var tl in corners[0])
         foreach (var tr in corners[1])
@@ -114,6 +127,10 @@ internal static class OmrReader
             {
                 var step = orientation < 4 ? 1 : -1;
                 Point[] ordered = Enumerable.Range(0, 4).Select(i => outer[(orientation + i * step + 4) % 4]).ToArray();
+                var map80 = Projection.Fit(Corners80, ordered);
+                if (map80 is not null && Match80(image, map80, components, ordered) is { } match)
+                    return match;
+
                 var map = Projection.Fit(CornerMarks, ordered);
                 if (map is null) continue;
                 var matches = InnerMarks.Select(point => IsDarkMarker(image, map, point)).ToArray();
@@ -122,7 +139,46 @@ internal static class OmrReader
             }
         }
         if (FindInnerGrid(image, components) is { } grid) return grid;
-        throw new InvalidDataException("Không tìm đủ mốc của phiếu MTPC 40 câu. Chụp rõ toàn bộ phiếu, gồm cả bốn góc.");
+        throw new InvalidDataException("Không tìm đủ mốc của phiếu MTPC. Chụp rõ toàn bộ phiếu, gồm cả bốn góc.");
+    }
+
+    private static SheetAlignment? Match80(Raster image, Projection map, Point[] components, Point[] corners)
+    {
+        var tolerance = (corners[1] - corners[0]).Length * .032;
+        Point[]? Match(Point[] expected)
+        {
+            var matches = new Point[expected.Length];
+            for (var i = 0; i < expected.Length; i++)
+            {
+                var point = expected[i];
+                var candidate = FindNear(components, map.At(point.X, point.Y), tolerance);
+                if (candidate is null) return null;
+                matches[i] = candidate.Value;
+            }
+            return matches.Distinct().Count() == matches.Length ? matches : null;
+        }
+
+        var digitMarks = Match(DigitMarks80);
+        if (digitMarks is null) return null;
+        var marks = Match(AnswerMarks80);
+        if (marks is null || digitMarks is null || marks.Intersect(digitMarks).Any()) return null;
+        var digits = Projection.Fit([DigitMarks80[0], DigitMarks80[4], DigitMarks80[5], DigitMarks80[1]],
+            [digitMarks[0], digitMarks[4], digitMarks[5], digitMarks[1]]);
+        if (digits is null || !DigitMarks80.All(point => IsDarkMarker(image, digits, point))) return null;
+        var panels = new Projection[4, 4];
+        for (var col = 0; col < 4; col++)
+        for (var row = 0; row < 4; row++)
+        {
+            var i = col * 5 + row;
+            Point[] actual = [marks[i], marks[i + 5], marks[i + 6], marks[i + 1]];
+            if (!IsValidQuad(actual, tolerance * tolerance, minimumSide: 12)) return null;
+            var local = Projection.Fit(
+                [AnswerMarks80[i], AnswerMarks80[i + 5], AnswerMarks80[i + 6], AnswerMarks80[i + 1]], actual);
+            if (local is null || !actual.Zip(new[] { i, i + 5, i + 6, i + 1 })
+                .All(pair => IsDarkMarker(image, local, AnswerMarks80[pair.Second]))) return null;
+            panels[col, row] = local;
+        }
+        return new SheetAlignment(map, digits, panels, 80);
     }
 
     private const double GridLeft = 12.4, GridStep = 46.7;
@@ -234,10 +290,15 @@ internal static class OmrReader
         return nearest;
     }
 
-    private sealed class SheetAlignment(Projection overall, Projection? digits = null, Projection[,]? panels = null)
+    private sealed class SheetAlignment(Projection overall, Projection? digits = null, Projection[,]? panels = null, int questionCount = 40)
     {
-        private readonly Vector[] corrections = new Vector[40];
-        private readonly bool[] reliable = new bool[40];
+        private readonly Vector[] corrections = new Vector[questionCount];
+        private readonly bool[] reliable = new bool[questionCount];
+
+        private readonly double[] rows = questionCount == 80
+            ? Enumerable.Range(0, 5).Select(i => (80 + i * 23.25) * 1.60).ToArray()
+            : GridRows;
+        public int QuestionCount => questionCount;
 
         public bool HasReliableRow(int question) => panels is null || reliable[question];
 
@@ -247,7 +308,8 @@ internal static class OmrReader
             if (panels is null) return;
             for (var q = 0; q < corrections.Length; q++)
             {
-                var map = panels[q / 10, q % 10 < 5 ? 0 : 1];
+                var perColumn = questionCount / 4;
+                var map = panels[q / perColumn, (q % perColumn) / 5];
                 var best = double.NegativeInfinity;
                 var bestEvidence = 0.0;
                 for (var dy = -12; dy <= 12; dy++)
@@ -256,7 +318,7 @@ internal static class OmrReader
                     var offset = new Vector(dx * .32, dy * .32);
                     var evidence = 0.0;
                     for (var option = 0; option < 4; option++)
-                        evidence += CircleContrast(image, map, AnswerCenter(q, option) + offset);
+                        evidence += CircleContrast(image, map, AnswerCenter(q, option, questionCount) + offset);
                     var score = evidence - .7 * offset.Length;
                     if (score <= best) continue;
                     best = score;
@@ -285,19 +347,19 @@ internal static class OmrReader
         {
             if (digits is not null && x >= 143 && x <= 200 && y >= 43 && y <= 123)
                 return digits.At(x, y);
-            if (panels is not null && x >= GridLeft && x <= GridLeft + 4 * GridStep && y >= GridRows[0] && y <= GridRows[2])
+            if (panels is not null && x >= GridLeft && x <= GridLeft + 4 * GridStep && y >= rows[0] && y <= rows[^1])
             {
                 var column = Math.Min(3, (int)((x - GridLeft) / GridStep));
-                var part = y < GridRows[1] ? 0 : 1;
-                var start = column * 10 + part * 5;
-                var first = AnswerCenter(start, 0).Y;
-                var pitch = AnswerCenter(start + 1, 0).Y - first;
+                var part = Math.Min(rows.Length - 2, (int)((y - rows[0]) / (rows[1] - rows[0])));
+                var start = column * (questionCount / 4) + part * 5;
+                var first = AnswerCenter(start, 0, questionCount).Y;
+                var pitch = AnswerCenter(start + 1, 0, questionCount).Y - first;
                 var row = (y - first) / pitch;
                 Vector offset;
                 if (row < 0)
-                    offset = corrections[start] * ((y - GridRows[part]) / (first - GridRows[part]));
+                    offset = corrections[start] * ((y - rows[part]) / (first - rows[part]));
                 else if (row >= 4)
-                    offset = corrections[start + 4] * ((GridRows[part + 1] - y) / (GridRows[part + 1] - first - 4 * pitch));
+                    offset = corrections[start + 4] * ((rows[part + 1] - y) / (rows[part + 1] - first - 4 * pitch));
                 else
                 {
                     var low = (int)row;
@@ -310,7 +372,7 @@ internal static class OmrReader
         }
     }
 
-    private static bool IsValidQuad(Point[] p, double minDoubleArea)
+    private static bool IsValidQuad(Point[] p, double minDoubleArea, double minimumSide = 105)
     {
         double area = 0;
         for (var i = 0; i < 4; i++)
@@ -321,7 +383,7 @@ internal static class OmrReader
             if (Vector.CrossProduct(b - a, c - b) <= 0) return false;
             area += a.X * b.Y - a.Y * b.X;
         }
-        return area >= minDoubleArea && (p[1] - p[0]).Length >= 105 && (p[3] - p[0]).Length >= 105;
+        return area >= minDoubleArea && (p[1] - p[0]).Length >= minimumSide && (p[3] - p[0]).Length >= minimumSide;
     }
 
     private static bool IsDarkMarker(Raster image, Projection map, Point p)

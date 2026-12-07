@@ -58,6 +58,7 @@
                 <Button Click="OnSheet" Style="{StaticResource QuietAction}" Margin="0,0,6,0">Phiếu PDF</Button>
                 <Button Click="OnTemplate" Style="{StaticResource QuietAction}" Margin="0,0,12,0">Mẫu Excel</Button>
                 <Button x:Name="ImportButton" Style="{StaticResource Action}" Click="OnImport" Margin="0,0,7,0">Nạp đáp án</Button>
+                <Button x:Name="AddFolderButton" Style="{StaticResource QuietAction}" Click="OnAddFolder" Margin="0,0,7,0">Thêm thư mục</Button>
                 <Button x:Name="AddButton" Style="{StaticResource Primary}" Click="OnAdd">Thêm ảnh bài thi</Button>
             </StackPanel>
         </Grid>
@@ -103,7 +104,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock x:Name="ListEmpty" Text="Kéo ảnh vào đây hoặc bấm Thêm ảnh bài thi."
+                        <TextBlock x:Name="ListEmpty" Text="Kéo ảnh hoặc thư mục ảnh vào đây, hoặc chọn nút thêm ở trên."
                                    Width="175" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center"
                                    VerticalAlignment="Center" Foreground="{StaticResource Muted}" IsHitTestVisible="False"/>
                     </Grid>
@@ -129,16 +130,40 @@
                     <TabControl x:Name="PaperTabs" Grid.Row="1" BorderThickness="0" Background="Transparent" Padding="0" Margin="8,0,8,8">
                         <TabItem x:Name="PreviewTab" Header="Ảnh đối chiếu">
                             <Grid Margin="5,3,5,3">
-                                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <Border Background="#E4EBE6" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="5">
-                                    <Grid ClipToBounds="True" Background="Transparent" Margin="7">
-                                        <Image x:Name="Preview" Stretch="Uniform" Margin="5"
-                                               RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Ảnh phiếu đã căn"/>
-                                        <TextBlock x:Name="PreviewEmpty" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="280"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
-                                    </Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <DockPanel x:Name="ZoomTools" Grid.Row="0" LastChildFill="False" Margin="0,0,0,7">
+                                    <Button x:Name="ZoomFitButton" DockPanel.Dock="Right" Style="{StaticResource QuietAction}"
+                                            Padding="9,4" MinHeight="28" Click="OnZoomFit" ToolTip="Đưa ảnh vừa khung xem">Vừa khung</Button>
+                                    <Button x:Name="ZoomInButton" DockPanel.Dock="Right" Style="{StaticResource QuietAction}"
+                                            Padding="0" MinWidth="32" MinHeight="28" Margin="4,0,0,0" Click="OnZoomIn"
+                                            ToolTip="Phóng to (có thể dùng Ctrl + lăn chuột)"
+                                            AutomationProperties.Name="Phóng to ảnh">+</Button>
+                                    <Button x:Name="ZoomOutButton" DockPanel.Dock="Right" Style="{StaticResource QuietAction}"
+                                            Padding="0" MinWidth="32" MinHeight="28" Margin="4,0,0,0" Click="OnZoomOut"
+                                            ToolTip="Thu nhỏ (có thể dùng Ctrl + lăn chuột)"
+                                            AutomationProperties.Name="Thu nhỏ ảnh">−</Button>
+                                    <TextBlock x:Name="ZoomPercent" DockPanel.Dock="Right" Text="100%" MinWidth="48"
+                                               VerticalAlignment="Center" TextAlignment="Center" FontSize="12"
+                                               Foreground="{StaticResource Muted}" Margin="0,0,5,0"/>
+                                    <TextBlock Text="Thu phóng" VerticalAlignment="Center" FontSize="12"
+                                               Foreground="{StaticResource Muted}"/>
+                                </DockPanel>
+                                <Border Grid.Row="1" Background="#E4EBE6" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="5">
+                                    <ScrollViewer x:Name="PreviewScroll" Margin="7" Background="Transparent"
+                                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                                  PreviewMouseWheel="OnPreviewWheel" SizeChanged="OnPreviewViewportChanged"
+                                                  PanningMode="Both">
+                                        <Grid x:Name="PreviewStage" Background="Transparent"
+                                              MinWidth="{Binding ViewportWidth, ElementName=PreviewScroll}"
+                                              MinHeight="{Binding ViewportHeight, ElementName=PreviewScroll}">
+                                            <Image x:Name="Preview" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Ảnh phiếu đã căn"/>
+                                            <TextBlock x:Name="PreviewEmpty" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="280"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+                                        </Grid>
+                                    </ScrollViewer>
                                 </Border>
-                                <DockPanel x:Name="PreviewTools" Grid.Row="1" LastChildFill="True" Margin="0,9,0,0">
+                                <DockPanel x:Name="PreviewTools" Grid.Row="2" LastChildFill="True" Margin="0,9,0,0">
                                     <CheckBox x:Name="ShowMarks" DockPanel.Dock="Right" Content="Hiện vòng khoanh" IsChecked="True"
                                               Checked="OnMarksChanged" Unchecked="OnMarksChanged" FontSize="12" Margin="6,0,0,0"/>
                                     <WrapPanel>
@@ -186,6 +211,22 @@
                                         <StackPanel Margin="9,0,0,0">
                                             <Label Padding="0,0,0,3" Target="{Binding ElementName=Answers4}">Câu 31–40</Label>
                                             <TextBox x:Name="Answers4" MaxLength="10" Style="{StaticResource AnswerInput}"/>
+                                        </StackPanel>
+                                        <StackPanel x:Name="Answers5Group" Margin="0,0,9,0">
+                                            <Label Padding="0,0,0,3" Target="{Binding ElementName=Answers5}">Câu 41–50</Label>
+                                            <TextBox x:Name="Answers5" MaxLength="10" Style="{StaticResource AnswerInput}"/>
+                                        </StackPanel>
+                                        <StackPanel x:Name="Answers6Group" Margin="9,0,0,0">
+                                            <Label Padding="0,0,0,3" Target="{Binding ElementName=Answers6}">Câu 51–60</Label>
+                                            <TextBox x:Name="Answers6" MaxLength="10" Style="{StaticResource AnswerInput}"/>
+                                        </StackPanel>
+                                        <StackPanel x:Name="Answers7Group" Margin="0,0,9,0">
+                                            <Label Padding="0,0,0,3" Target="{Binding ElementName=Answers7}">Câu 61–70</Label>
+                                            <TextBox x:Name="Answers7" MaxLength="10" Style="{StaticResource AnswerInput}"/>
+                                        </StackPanel>
+                                        <StackPanel x:Name="Answers8Group" Margin="9,0,0,0">
+                                            <Label Padding="0,0,0,3" Target="{Binding ElementName=Answers8}">Câu 71–80</Label>
+                                            <TextBox x:Name="Answers8" MaxLength="10" Style="{StaticResource AnswerInput}"/>
                                         </StackPanel>
                                     </UniformGrid>
                                     </StackPanel>

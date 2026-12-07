@@ -8,7 +8,7 @@ AIVANBAN chạy trực tiếp bằng C# và WPF. ClosedXML đọc Excel, MigraDo
 
 Trong mục **Hồ sơ lớp học**, chọn **Tải mẫu Excel** để tải file ba sheet Thông tin lớp, Học viên và Hội đồng, với các mặc định của trường. Mở Excel thông tin lớp, rồi chọn **Nhập danh sách học viên** trong app để lấy danh sách có sẵn. App cũng đọc được các mẫu cũ.
 
-Mở `publish/MTPC/CmeDesktop.exe` trên Windows x64. Giữ thư mục `publish/MTPC` nguyên vẹn vì app đọc các mẫu trong thư mục `Templates` nằm cạnh tệp chạy.
+Mở `publish/MTPC/CmeDesktop.exe` trên Windows x64. Đây là bản EXE tự chứa; các mẫu Word/Excel đã được đóng gói bên trong, có thể mang riêng tệp EXE để chạy.
 
 1. Chọn **Tải mẫu Excel**.
 2. Điền ba sheet **Thông tin lớp**, **Học viên** và **Hội đồng**. Bảng số văn bản nằm bên phải sheet **Thông tin lớp**, tại cột F và G.
@@ -21,15 +21,15 @@ Mẫu dùng thông tin của trường. Nếu ô căn cứ pháp lý trong Excel
 
 ## Chấm trắc nghiệm
 
-Trong mục **Chấm trắc nghiệm**, tải **Phiếu PDF** và in A4 dọc ở kích thước thực (100%). Tải **Mẫu Excel**, nhập mã đề và chuỗi 40 đáp án A–D trên sheet **Đáp án**. Có thể thêm số báo danh và họ tên ở sheet **Học viên** để ghép tên vào bảng điểm.
+Trong mục **Chấm trắc nghiệm**, tải **Phiếu PDF** và in A4 dọc ở kích thước thực (100%). Tải **Mẫu Excel**, nhập mã đề và chuỗi đáp án A–D theo số câu trên phiếu trên sheet **Đáp án**. Có thể thêm số báo danh và họ tên ở sheet **Học viên** để ghép tên vào bảng điểm.
 
-Chọn **Nạp đáp án** một lần cho phiên chấm, rồi chọn hoặc kéo nhiều ảnh phiếu vào cửa sổ. Ảnh cần thấy rõ cả bốn mốc ở góc. Ứng dụng ưu tiên bốn mốc góc để xoay và nắn ảnh về chiều đọc. Nếu thiếu mốc góc, ứng dụng thử đối chiếu các mốc bên trong phiếu. Số báo danh, mã đề và đáp án được đọc trên ảnh đã căn. Mỗi câu đúng được 0,25 điểm. Các mục có dấu ? cần đối chiếu ảnh. Sửa dữ liệu trong khung **Kiểm tra phiếu**, chọn **Lưu và chấm lại**, rồi xuất Excel. Excel chỉ gồm các bài đã chấm.
+Chọn **Nạp đáp án** một lần cho phiên chấm, rồi chọn hoặc kéo nhiều ảnh phiếu vào cửa sổ. Ảnh cần thấy rõ cả bốn mốc ở góc. Ứng dụng ưu tiên bốn mốc góc để xoay và nắn ảnh về chiều đọc. Nếu thiếu mốc góc, ứng dụng thử đối chiếu các mốc bên trong phiếu. Số báo danh, mã đề và đáp án được đọc trên ảnh đã căn. Điểm được quy đổi theo số câu đúng trên tổng số câu của phiếu về thang 10. Các mục có dấu ? cần đối chiếu ảnh. Sửa dữ liệu trong khung **Kiểm tra phiếu**, chọn **Lưu và chấm lại**, rồi xuất Excel. Excel chỉ gồm các bài đã chấm.
 
-Tài liệu in thử 80 câu gồm [phiếu PDF](Samples/OMR/Phieu-tra-loi-trac-nghiem-MTPC-80-cau.pdf) và [mẫu Excel đáp án](Samples/OMR/Mau-dap-an-MTPC-80-cau.xlsx). Mô-đun chấm hiện hỗ trợ phiếu MTPC 40 câu.
+Mẫu phiếu 80 câu gồm [phiếu PDF](Samples/OMR/Phieu-tra-loi-trac-nghiem-MTPC-80-cau.pdf) và [mẫu Excel đáp án](Samples/OMR/Mau-dap-an-MTPC-80-cau.xlsx). Ứng dụng nhận diện cả hai mẫu phiếu MTPC. Mỗi mã đề phải có đáp án khớp số câu của phiếu.
 
 ## Biên dịch
 
-Dùng SDK .NET 10 trên Windows x64. Repo chứa mã nguồn. Để xuất hồ sơ theo mẫu nội bộ, chuẩn bị thư mục Templates trên máy trước khi đóng gói. Với bộ hồ sơ Tăng huyết áp đã được chuẩn hóa của trường, chạy lệnh sau từ thư mục dự án bằng Python có cài lxml.
+Dùng SDK .NET 10 trên Windows x64. Repo chứa mã nguồn. Để xuất hồ sơ theo mẫu nội bộ, chuẩn bị thư mục Templates trong dự án trước khi đóng gói; các mẫu sẽ được nhúng vào EXE. Với bộ hồ sơ Tăng huyết áp đã được chuẩn hóa của trường, chạy lệnh sau từ thư mục dự án bằng Python có cài lxml.
 
 ```powershell
 python tools/prepare_templates.py "C:\duong-dan\01_Tang_huyet_ap"

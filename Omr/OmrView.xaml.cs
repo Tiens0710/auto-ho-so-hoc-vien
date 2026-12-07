@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
 
@@ -12,6 +13,7 @@ public partial class OmrView : UserControl
     private readonly ObservableCollection<OmrPaper> papers = [];
     private OmrExam? exam;
     private bool busy;
+    private double previewZoom = 1;
     private static readonly HashSet<string> ImageTypes = new(StringComparer.OrdinalIgnoreCase)
         { ".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff" };
 
@@ -30,11 +32,11 @@ public partial class OmrView : UserControl
 
     private void OnSheet(object sender, RoutedEventArgs e)
     {
-        var dialog = SaveDialog("Phieu-tra-loi-trac-nghiem-MTPC-40-cau.pdf", ".pdf");
+        var dialog = SaveDialog("Phieu-tra-loi-trac-nghiem-MTPC.pdf", ".pdf");
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         try
         {
-            var resource = Application.GetResourceStream(new Uri("/Assets/MTPC-40.pdf", UriKind.Relative))
+            var resource = Application.GetResourceStream(new Uri("/Samples/OMR/Phieu-tra-loi-trac-nghiem-MTPC-80-cau.pdf", UriKind.Relative))
                 ?? throw new IOException("Không tìm thấy PDF mẫu.");
             using var input = resource.Stream;
             using var output = File.Create(dialog.FileName);
@@ -82,9 +84,16 @@ public partial class OmrView : UserControl
         if (dialog.ShowDialog(Window.GetWindow(this)) == true) await AddImages(dialog.FileNames);
     }
 
+    private async void OnAddFolder(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Chọn thư mục chứa ảnh phiếu" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+            await AddImages(ExpandPath(dialog.FolderName));
+    }
+
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = !busy && DropPaths(e).Any() && (e.AllowedEffects & DragDropEffects.Copy) != 0
+        e.Effects = !busy && DropRoots(e).Any(IsSupportedDropRoot) && (e.AllowedEffects & DragDropEffects.Copy) != 0
             ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
@@ -92,17 +101,47 @@ public partial class OmrView : UserControl
     private async void OnDrop(object sender, DragEventArgs e)
     {
         e.Handled = true;
-        if ((e.AllowedEffects & DragDropEffects.Copy) != 0) await AddImages(DropPaths(e));
+        if ((e.AllowedEffects & DragDropEffects.Copy) != 0)
+            await AddImages(DropRoots(e).SelectMany(ExpandPath));
     }
 
-    private static IEnumerable<string> DropPaths(DragEventArgs e) =>
-        (e.Data.GetData(DataFormats.FileDrop) as string[] ?? []).Where(path => ImageTypes.Contains(Path.GetExtension(path)));
+    private static string[] DropRoots(DragEventArgs e) =>
+        e.Data.GetData(DataFormats.FileDrop) as string[] ?? [];
+
+    private static bool IsSupportedDropRoot(string path) => Directory.Exists(path)
+        || File.Exists(path) && ImageTypes.Contains(Path.GetExtension(path));
+
+    private static IEnumerable<string> ExpandPath(string path)
+    {
+        if (File.Exists(path)) return ImageTypes.Contains(Path.GetExtension(path)) ? [path] : [];
+        if (!Directory.Exists(path)) return [];
+
+        try
+        {
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = FileAttributes.ReparsePoint
+            };
+            return Directory.EnumerateFiles(path, "*", options)
+                .Where(file => ImageTypes.Contains(Path.GetExtension(file))).ToArray();
+        }
+        catch (IOException) { return []; }
+        catch (UnauthorizedAccessException) { return []; }
+    }
 
     private async Task AddImages(IEnumerable<string> files)
     {
         if (busy) return;
+        var selectedFiles = files.Where(path => ImageTypes.Contains(Path.GetExtension(path))).ToArray();
+        if (selectedFiles.Length == 0)
+        {
+            Notice.Text = "Không tìm thấy ảnh phiếu JPG, PNG, BMP hoặc TIFF trong lựa chọn này.";
+            return;
+        }
         var known = papers.Select(paper => paper.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var pending = files.Where(known.Add).ToArray();
+        var pending = selectedFiles.Where(known.Add).ToArray();
         if (pending.Length == 0)
         {
             Notice.Text = "Các ảnh đã chọn có trong danh sách.";
@@ -133,10 +172,11 @@ public partial class OmrView : UserControl
         finally { SetBusy(false); Regrade(); }
     }
 
-    private TextBox[] AnswerInputs => [Answers1, Answers2, Answers3, Answers4];
+    private TextBox[] AnswerInputs => [Answers1, Answers2, Answers3, Answers4, Answers5, Answers6, Answers7, Answers8];
 
     private void OnSelect(object sender, SelectionChangedEventArgs e)
     {
+        previewZoom = 1;
         PaperTabs.SelectedItem = PreviewTab;
         RefreshSelection();
     }
@@ -153,6 +193,8 @@ public partial class OmrView : UserControl
         StudentId.Text = selected?.StudentId ?? "";
         FormCode.Text = selected?.FormCode ?? "";
         var groups = selected?.Answers.Chunk(10).Select(group => new string(group)).ToArray() ?? [];
+        Answers5Group.Visibility = Answers6Group.Visibility = Answers7Group.Visibility = Answers8Group.Visibility =
+            groups.Length > 4 ? Visibility.Visible : Visibility.Collapsed;
         var inputs = AnswerInputs;
         for (var i = 0; i < inputs.Length; i++)
             inputs[i].Text = i < groups.Length ? groups[i] : "";
@@ -166,10 +208,62 @@ public partial class OmrView : UserControl
         Preview.Source = ShowMarks.IsChecked == true && selected is not null
             ? OmrComparison.Draw(selected, key) : selected?.Preview;
         PreviewTools.Visibility = hasPhoto ? Visibility.Visible : Visibility.Collapsed;
-        KeyLegend.Visibility = key is not null ? Visibility.Visible : Visibility.Collapsed;
+        ZoomTools.Visibility = hasPhoto ? Visibility.Visible : Visibility.Collapsed;
+        KeyLegend.Visibility = key is not null && key.Length == selected?.Answers.Length ? Visibility.Visible : Visibility.Collapsed;
         PreviewEmpty.Visibility = hasPhoto ? Visibility.Collapsed : Visibility.Visible;
         PreviewEmpty.Text = selected is null ? "Chọn một bài trong danh sách để xem phiếu." : selected.Status;
         ZoomButton.IsEnabled = hasPhoto;
+        UpdatePreviewZoom();
+    }
+
+    private void OnZoomIn(object sender, RoutedEventArgs e) => SetPreviewZoom(previewZoom * 1.25);
+
+    private void OnZoomOut(object sender, RoutedEventArgs e) => SetPreviewZoom(previewZoom / 1.25);
+
+    private void OnZoomFit(object sender, RoutedEventArgs e) => SetPreviewZoom(1);
+
+    private void OnPreviewWheel(object sender, MouseWheelEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        SetPreviewZoom(e.Delta > 0 ? previewZoom * 1.15 : previewZoom / 1.15);
+        e.Handled = true;
+    }
+
+    private void OnPreviewViewportChanged(object sender, SizeChangedEventArgs e) => UpdatePreviewZoom();
+
+    private void SetPreviewZoom(double value)
+    {
+        previewZoom = Math.Clamp(value, 0.5, 4.0);
+        UpdatePreviewZoom(centerAfterLayout: true);
+    }
+
+    private void UpdatePreviewZoom(bool centerAfterLayout = false)
+    {
+        var source = Preview.Source;
+        var viewportWidth = PreviewScroll.ViewportWidth;
+        var viewportHeight = PreviewScroll.ViewportHeight;
+        if (source is null || source.Width <= 0 || source.Height <= 0 || viewportWidth <= 0 || viewportHeight <= 0)
+        {
+            ZoomPercent.Text = $"{previewZoom:P0}";
+            ZoomInButton.IsEnabled = ZoomOutButton.IsEnabled = ZoomFitButton.IsEnabled = Preview.Source is not null;
+            if (source is null) Preview.Width = Preview.Height = double.NaN;
+            return;
+        }
+
+        var fit = Math.Min(viewportWidth / source.Width, viewportHeight / source.Height);
+        Preview.Width = source.Width * fit * previewZoom;
+        Preview.Height = source.Height * fit * previewZoom;
+        ZoomPercent.Text = $"{previewZoom:P0}";
+        ZoomInButton.IsEnabled = previewZoom < 4.0;
+        ZoomOutButton.IsEnabled = previewZoom > 0.5;
+        ZoomFitButton.IsEnabled = Math.Abs(previewZoom - 1) > 0.001;
+
+        if (centerAfterLayout)
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+            {
+                PreviewScroll.ScrollToHorizontalOffset(Math.Max(0, (PreviewScroll.ExtentWidth - PreviewScroll.ViewportWidth) / 2));
+                PreviewScroll.ScrollToVerticalOffset(Math.Max(0, (PreviewScroll.ExtentHeight - PreviewScroll.ViewportHeight) / 2));
+            }));
     }
 
     private void RefreshDetail()
@@ -182,7 +276,7 @@ public partial class OmrView : UserControl
             { StudentId.Length: > 0 } => $"SBD {selected.StudentId}",
             _ => "Phiếu trả lời"
         };
-        PaperInfo.Text = selected is null ? "Phiếu MTPC 40 câu · Thang điểm 10"
+        PaperInfo.Text = selected is null ? "Phiếu MTPC · Thang điểm 10"
             : string.Join(" · ", new[] { selected.FormCode.Length > 0 ? $"Mã đề {selected.FormCode}" : "", selected.Status }
                 .Where(value => value.Length != 0));
         ScoreBadge.Text = selected?.Score is { } score ? $"{score:0.00}/10" : "";
@@ -194,7 +288,7 @@ public partial class OmrView : UserControl
     private void OnSave(object sender, RoutedEventArgs e)
     {
         if (busy || Papers.SelectedItem is not OmrPaper { CanCorrect: true } paper) return;
-        var groups = AnswerInputs.Select(input => OmrExam.NormalizeAnswers(input.Text)).ToArray();
+        var groups = AnswerInputs.Take(paper.Answers.Length / 10).Select(input => OmrExam.NormalizeAnswers(input.Text)).ToArray();
         var answers = string.Concat(groups);
         if (!OmrExam.IsCode(StudentId.Text.Trim(), 6) || !OmrExam.IsCode(FormCode.Text.Trim(), 3)
             || groups.Any(group => group.Length != 10) || answers.Any(c => !"ABCD-?".Contains(c)))
@@ -224,6 +318,7 @@ public partial class OmrView : UserControl
     {
         if (Papers.SelectedItem is not OmrPaper { Preview: { } preview } paper) return;
         var key = exam?.Keys.GetValueOrDefault(paper.FormCode);
+        if (key?.Length != paper.Answers.Length) key = null;
         var comparison = OmrComparison.Draw(paper, key);
         var image = new Image
         {
@@ -241,7 +336,7 @@ public partial class OmrView : UserControl
         else AddLegend("Chưa có đáp án cho mã đề này", "#50665E");
         AddLegend("Khung nét đứt · Cần kiểm tra", "#8B5600");
         var header = new StackPanel { Margin = new Thickness(15, 12, 15, 9) };
-        var score = paper.Score is { } value ? $"  ·  {paper.Correct}/40 đúng  ·  {value:0.00}/10 điểm" : "";
+        var score = paper.Score is { } value ? $"  ·  {paper.Correct} câu đúng  ·  {value:0.00}/10 điểm" : "";
         header.Children.Add(new TextBlock
         {
             Text = $"SBD {paper.StudentId}  ·  Mã đề {paper.FormCode}{score}",
@@ -305,6 +400,7 @@ public partial class OmrView : UserControl
         Summary.Text = papers.Count == 0 ? "Chưa có bài thi" : $"Đã chấm {scored}/{papers.Count} bài";
         ListEmpty.Visibility = papers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         AddButton.IsEnabled = !busy;
+        AddFolderButton.IsEnabled = !busy;
         ImportButton.IsEnabled = !busy;
         ExportButton.IsEnabled = !busy && scored > 0;
     }
